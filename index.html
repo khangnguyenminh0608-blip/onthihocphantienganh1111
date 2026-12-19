@@ -1,0 +1,1313 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ENG0001 — Phòng Thi & Luyện Tập Tiếng Anh 1</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #e2e8f0;
+      background-image:
+        radial-gradient(circle at 12% 10%, rgba(255, 255, 255, 0.75) 0%, transparent 45%),
+        linear-gradient(180deg, #eef2f6 0%, #dbe2ea 100%);
+      overflow-x: hidden;
+    }
+    .paper-sheet {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05), 0 18px 38px -14px rgba(15, 23, 42, 0.16);
+      position: relative;
+    }
+    .paper-sheet::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 4px;
+      background: linear-gradient(90deg, #1e1b4b, #4f46e5, #0284c7);
+      border-top-left-radius: inherit;
+      border-top-right-radius: inherit;
+    }
+    .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 9999px; }
+    .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+    .exam-u {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      text-decoration-thickness: 2px;
+      font-weight: 700;
+    }
+    @media print {
+      body { background: #fff !important; }
+      .no-print { display: none !important; }
+      .paper-sheet {
+        box-shadow: none !important;
+        border: 1px solid #94a3b8 !important;
+        break-after: page;
+        page-break-after: always;
+        margin: 0 0 16px 0 !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen text-slate-900 antialiased selection:bg-indigo-100 selection:text-indigo-900">
+  <div id="app" class="min-h-screen flex flex-col"></div>
+  <div id="toast-root" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none no-print"></div>
+  <div id="modal-root" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 p-4 no-print"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. CẤU HÌNH ĐÚNG CĐR ENG0001 (50 CÂU = 100%, THANG ĐIỂM 10)
+      // =========================================================================
+      const SECTIONS = [
+        { id: 'pronunciation', name: 'Pronunciation', label: 'Phát âm', count: 3, weight: 6, maxScore: 0.6 },
+        { id: 'vocabulary', name: 'Vocabulary', label: 'Từ vựng', count: 10, weight: 20, maxScore: 2.0 },
+        { id: 'grammar', name: 'Grammar', label: 'Ngữ pháp', count: 10, weight: 20, maxScore: 2.0 },
+        { id: 'listening', name: 'Listening', label: 'Nghe hiểu', count: 10, weight: 20, maxScore: 2.0 },
+        { id: 'reading', name: 'Reading', label: 'Đọc hiểu', count: 10, weight: 20, maxScore: 2.0 },
+        { id: 'writing', name: 'Writing', label: 'Viết (Sắp xếp câu)', count: 5, weight: 10, maxScore: 1.0 },
+        { id: 'communication', name: 'Communication', label: 'Giao tiếp', count: 2, weight: 4, maxScore: 0.4 }
+      ];
+
+      const STORAGE_KEY = 'eng0001_studio_history_v2';
+
+      // Helper tạo thẻ gạch chân sạch sẽ (KHÔNG chứa IPA / phiên âm)
+      const u = (text) => `<span class="exam-u">${text}</span>`;
+
+      // SVG minh họa tối giản cho Listening KET Part 1 (không rò rỉ đáp án)
+      function svgCard(kind) {
+        const map = {
+          car_1000: `<svg viewBox="0 0 120 72" class="w-full h-16"><rect x="14" y="34" width="92" height="22" rx="6" fill="#4f46e5"/><path d="M30 34l10-16h40l12 16" fill="#818cf8"/><circle cx="36" cy="56" r="8" fill="#0f172a"/><circle cx="84" cy="56" r="8" fill="#0f172a"/><text x="60" y="14" text-anchor="middle" font-size="11" font-weight="700" fill="#1e293b">£1,000</text></svg>`,
+          car_2000: `<svg viewBox="0 0 120 72" class="w-full h-16"><rect x="14" y="34" width="92" height="22" rx="6" fill="#0ea5e9"/><path d="M30 34l10-16h40l12 16" fill="#7dd3fc"/><circle cx="36" cy="56" r="8" fill="#0f172a"/><circle cx="84" cy="56" r="8" fill="#0f172a"/><text x="60" y="14" text-anchor="middle" font-size="11" font-weight="700" fill="#1e293b">£2,000</text></svg>`,
+          car_3000: `<svg viewBox="0 0 120 72" class="w-full h-16"><rect x="14" y="34" width="92" height="22" rx="6" fill="#10b981"/><path d="M30 34l10-16h40l12 16" fill="#6ee7b7"/><circle cx="36" cy="56" r="8" fill="#0f172a"/><circle cx="84" cy="56" r="8" fill="#0f172a"/><text x="60" y="14" text-anchor="middle" font-size="11" font-weight="700" fill="#1e293b">£3,000</text></svg>`,
+          pizza_cola: `<svg viewBox="0 0 120 72" class="w-full h-16"><circle cx="44" cy="40" r="22" fill="#f59e0b"/><circle cx="40" cy="34" r="3" fill="#dc2626"/><circle cx="52" cy="44" r="3" fill="#dc2626"/><rect x="78" y="22" width="22" height="36" rx="4" fill="#ef4444"/><text x="89" y="44" text-anchor="middle" font-size="8" font-weight="700" fill="#fff">COLA</text></svg>`,
+          cake_juice: `<svg viewBox="0 0 120 72" class="w-full h-16"><rect x="24" y="34" width="44" height="24" rx="5" fill="#f472b6"/><rect x="24" y="30" width="44" height="8" rx="3" fill="#fbcfe8"/><rect x="80" y="24" width="18" height="34" rx="4" fill="#fb923c"/><text x="89" y="45" text-anchor="middle" font-size="7" font-weight="700" fill="#fff">JUICE</text></svg>`,
+          water_fruit: `<svg viewBox="0 0 120 72" class="w-full h-16"><rect x="30" y="18" width="16" height="40" rx="5" fill="#38bdf8"/><circle cx="76" cy="44" r="14" fill="#22c55e"/><circle cx="88" cy="48" r="10" fill="#eab308"/></svg>`,
+          market_stall: `<svg viewBox="0 0 120 72" class="w-full h-16"><path d="M18 32h84l-8-16H26z" fill="#ea580c"/><rect x="24" y="32" width="72" height="28" fill="#fef3c7" stroke="#92400e" stroke-width="2"/><text x="60" y="50" text-anchor="middle" font-size="10" font-weight="700" fill="#78350f">MARKET</text></svg>`,
+          farm_eggs: `<svg viewBox="0 0 120 72" class="w-full h-16"><rect x="16" y="18" width="88" height="44" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/><ellipse cx="44" cy="42" rx="9" ry="12" fill="#fff" stroke="#64748b"/><ellipse cx="64" cy="42" rx="9" ry="12" fill="#fff" stroke="#64748b"/><ellipse cx="84" cy="42" rx="9" ry="12" fill="#fff" stroke="#64748b"/></svg>`,
+          supermarket: `<svg viewBox="0 0 120 72" class="w-full h-16"><rect x="18" y="16" width="84" height="46" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/><rect x="30" y="26" width="60" height="10" rx="2" fill="#2563eb"/><text x="60" y="52" text-anchor="middle" font-size="9" font-weight="700" fill="#1e3a8a">STORE</text></svg>`,
+          clock_7: `<svg viewBox="0 0 120 72" class="w-full h-16"><circle cx="60" cy="36" r="26" fill="#fff" stroke="#0f172a" stroke-width="3"/><line x1="60" y1="36" x2="60" y2="20" stroke="#0f172a" stroke-width="3"/><line x1="60" y1="36" x2="48" y2="48" stroke="#dc2626" stroke-width="3"/><text x="60" y="69" text-anchor="middle" font-size="10" font-weight="700">7:00</text></svg>`,
+          clock_730: `<svg viewBox="0 0 120 72" class="w-full h-16"><circle cx="60" cy="36" r="26" fill="#fff" stroke="#0f172a" stroke-width="3"/><line x1="60" y1="36" x2="60" y2="54" stroke="#0f172a" stroke-width="3"/><line x1="60" y1="36" x2="46" y2="45" stroke="#dc2626" stroke-width="3"/><text x="60" y="69" text-anchor="middle" font-size="10" font-weight="700">7:30</text></svg>`,
+          clock_8: `<svg viewBox="0 0 120 72" class="w-full h-16"><circle cx="60" cy="36" r="26" fill="#fff" stroke="#0f172a" stroke-width="3"/><line x1="60" y1="36" x2="60" y2="18" stroke="#0f172a" stroke-width="3"/><line x1="60" y1="36" x2="40" y2="36" stroke="#dc2626" stroke-width="3"/><text x="60" y="69" text-anchor="middle" font-size="10" font-weight="700">8:00</text></svg>`,
+          train_img: `<svg viewBox="0 0 120 72" class="w-full h-16"><rect x="20" y="20" width="80" height="34" rx="10" fill="#334155"/><rect x="30" y="27" width="18" height="12" rx="2" fill="#bae6fd"/><rect x="53" y="27" width="18" height="12" rx="2" fill="#bae6fd"/><rect x="76" y="27" width="16" height="12" rx="2" fill="#bae6fd"/><line x1="12" y1="58" x2="108" y2="58" stroke="#64748b" stroke-width="3"/></svg>`,
+          bus_img: `<svg viewBox="0 0 120 72" class="w-full h-16"><rect x="18" y="18" width="84" height="38" rx="7" fill="#eab308"/><rect x="26" y="25" width="68" height="14" rx="3" fill="#fef9c3"/><circle cx="38" cy="58" r="6" fill="#0f172a"/><circle cx="82" cy="58" r="6" fill="#0f172a"/></svg>`,
+          plane_img: `<svg viewBox="0 0 120 72" class="w-full h-16"><path d="M16 42l34-4 28-20 8 4-16 16 24 2 8-8 6 2-8 14-64 4z" fill="#0284c7"/></svg>`,
+          study_img: `<svg viewBox="0 0 120 72" class="w-full h-16"><rect x="20" y="20" width="80" height="40" rx="6" fill="#e0e7ff"/><rect x="34" y="32" width="52" height="20" rx="2" fill="#fff" stroke="#4f46e5" stroke-width="2"/><line x1="60" y1="32" x2="60" y2="52" stroke="#4f46e5" stroke-width="2"/></svg>`,
+          volley_img: `<svg viewBox="0 0 120 72" class="w-full h-16"><rect x="16" y="20" width="88" height="42" rx="6" fill="#fef3c7"/><line x1="60" y1="16" x2="60" y2="62" stroke="#92400e" stroke-width="3"/><circle cx="44" cy="36" r="9" fill="#f97316"/></svg>`,
+          drive_img: `<svg viewBox="0 0 120 72" class="w-full h-16"><rect x="18" y="26" width="84" height="30" rx="8" fill="#cbd5e1"/><circle cx="60" cy="41" r="11" fill="none" stroke="#0f172a" stroke-width="3"/></svg>`,
+          room_6: `<svg viewBox="0 0 120 72" class="w-full h-16"><rect x="24" y="14" width="72" height="44" rx="8" fill="#f1f5f9" stroke="#334155" stroke-width="2"/><text x="60" y="44" text-anchor="middle" font-size="24" font-weight="800" fill="#1e293b">6</text></svg>`,
+          room_23: `<svg viewBox="0 0 120 72" class="w-full h-16"><rect x="24" y="14" width="72" height="44" rx="8" fill="#f1f5f9" stroke="#334155" stroke-width="2"/><text x="60" y="44" text-anchor="middle" font-size="24" font-weight="800" fill="#1e293b">23</text></svg>`,
+          room_43: `<svg viewBox="0 0 120 72" class="w-full h-16"><rect x="24" y="14" width="72" height="44" rx="8" fill="#f1f5f9" stroke="#334155" stroke-width="2"/><text x="60" y="44" text-anchor="middle" font-size="24" font-weight="800" fill="#1e293b">43</text></svg>`,
+          shirt_plain: `<svg viewBox="0 0 120 72" class="w-full h-16"><path d="M36 18h48l12 16-14 8-4-6v28H42V42l-14 8-4-16z" fill="#60a5fa"/></svg>`,
+          shirt_hat: `<svg viewBox="0 0 120 72" class="w-full h-16"><path d="M36 26h48l12 14-14 7-4-5v24H42V42l-14 7-4-14z" fill="#34d399"/><ellipse cx="60" cy="18" rx="18" ry="6" fill="#475569"/></svg>`,
+          shirt_spots: `<svg viewBox="0 0 120 72" class="w-full h-16"><path d="M36 20h48l12 15-14 7-4-5v27H42V42l-14 7-4-15z" fill="#a78bfa"/><circle cx="52" cy="36" r="3" fill="#fff"/><circle cx="68" cy="36" r="3" fill="#fff"/><circle cx="60" cy="48" r="3" fill="#fff"/></svg>`,
+          color_yellow: `<svg viewBox="0 0 120 72" class="w-full h-16"><rect x="24" y="16" width="72" height="40" rx="8" fill="#fde047" stroke="#ca8a04" stroke-width="2"/><text x="60" y="40" text-anchor="middle" font-size="12" font-weight="700" fill="#713f12">YELLOW</text></svg>`,
+          color_blue: `<svg viewBox="0 0 120 72" class="w-full h-16"><rect x="24" y="16" width="72" height="40" rx="8" fill="#93c5fd" stroke="#2563eb" stroke-width="2"/><text x="60" y="40" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">BLUE</text></svg>`,
+          color_orange: `<svg viewBox="0 0 120 72" class="w-full h-16"><rect x="24" y="16" width="72" height="40" rx="8" fill="#fdba74" stroke="#ea580c" stroke-width="2"/><text x="60" y="40" text-anchor="middle" font-size="12" font-weight="700" fill="#7c2d12">ORANGE</text></svg>`,
+          meet_school: `<svg viewBox="0 0 120 72" class="w-full h-16"><rect x="22" y="20" width="76" height="38" rx="6" fill="#fef08a" stroke="#ca8a04" stroke-width="2"/><text x="60" y="43" text-anchor="middle" font-size="11" font-weight="700" fill="#713f12">SCHOOL</text></svg>`,
+          meet_park: `<svg viewBox="0 0 120 72" class="w-full h-16"><rect x="22" y="20" width="76" height="38" rx="6" fill="#bbf7d0" stroke="#16a34a" stroke-width="2"/><text x="60" y="43" text-anchor="middle" font-size="11" font-weight="700" fill="#14532d">PARK</text></svg>`,
+          meet_cafe: `<svg viewBox="0 0 120 72" class="w-full h-16"><rect x="22" y="20" width="76" height="38" rx="6" fill="#fed7aa" stroke="#ea580c" stroke-width="2"/><text x="60" y="43" text-anchor="middle" font-size="11" font-weight="700" fill="#7c2d12">CAFÉ</text></svg>`
+        };
+        return map[kind] || '';
+      }
+
+      // =========================================================================
+      // 2. NGÂN HÀNG 3 BỘ ĐỀ CHUẨN (MỖI BỘ 50 CÂU ĐÚNG TỶ TRỌNG ENG0001)
+      // =========================================================================
+      function createQuestion(id, section, subType, prompt, options, answer, explanation, extra = {}) {
+        return { id, section, subType, prompt, options, answer, explanation, ...extra };
+      }
+
+      const EXAM_SETS = {
+        set1: {
+          id: 'set1',
+          name: 'Đề 1 — Minh Họa Chuẩn ENG0001',
+          desc: 'Bám sát Đề minh họa Đại học Tây Bắc & Ngân hàng 29 trang.',
+          questions: [
+            // Pronunciation (3)
+            createQuestion('S1-P1', 'pronunciation', 'Nguyên âm', `Choose the word whose underlined part is pronounced differently:`, [`h${u('o')}me`, `cl${u('o')}ck`, `ph${u('o')}ne`, `g${u('o')}`], 1, 'Trong đề thi, "clock" có nguyên âm ngắn khác với "home, phone, go".'),
+            createQuestion('S1-P2', 'pronunciation', 'Phụ âm', `Choose the word whose underlined part is pronounced differently:`, [`${u('ch')}air`, `${u('ch')}eese`, `${u('ch')}ool`, `${u('ch')}icken`], 2, '"school" có phụ âm đầu khác nhóm "chair, cheese, chicken".'),
+            createQuestion('S1-P3', 'pronunciation', 'Đuôi -s/-es', `Choose the word whose underlined part is pronounced differently:`, [`toy${u('s')}`, `cap${u('s')}`, `book${u('s')}`, `cat${u('s')}`], 0, '"toys" kết thúc bằng nguyên âm hữu thanh nên âm cuối khác nhóm còn lại.'),
+
+            // Vocabulary (10: 6 câu + 4 odd word out)
+            createQuestion('S1-V1', 'vocabulary', 'Daily activities', `My father ______ a shower every morning before work.`, ['A. does', 'B. makes', 'C. takes', 'D. goes'], 2, 'Cụm cố định: take a shower (tắm vòi sen).'),
+            createQuestion('S1-V2', 'vocabulary', 'Free time', `In my free time, I enjoy ______ to music and reading books.`, ['A. listening', 'B. hearing', 'C. watching', 'D. looking'], 0, 'Cụm cố định: listen to music; sau enjoy dùng V-ing.'),
+            createQuestion('S1-V3', 'vocabulary', 'Sports', `Two players hit a small yellow ball over a net with rackets in this sport.`, ['A. golf', 'B. volleyball', 'C. swimming', 'D. tennis'], 3, 'Tennis dùng vợt (rackets) và bóng nỉ nhỏ qua lưới.'),
+            createQuestion('S1-V4', 'vocabulary', 'Food & drink', `I'm thirsty. Can I have a glass of ______, please?`, ['A. rice', 'B. water', 'C. bread', 'D. fish'], 1, 'Khát nước thì chọn "a glass of water".'),
+            createQuestion('S1-V5', 'vocabulary', 'Daily routines', `We usually have ______ at twelve o'clock at school.`, ['A. lunch', 'B. breakfast', 'C. dinner', 'D. supper'], 0, '12 giờ trưa là "lunch" (bữa trưa).'),
+            createQuestion('S1-V6', 'vocabulary', 'Free time', `My cousins ______ chess every Sunday afternoon.`, ['A. do', 'B. go', 'C. play', 'D. have'], 2, 'Trò chơi cờ/bàn dùng "play chess".'),
+            createQuestion('S1-V7', 'vocabulary', 'Odd word out (Family)', `Choose the odd word out:`, ['A. uncle', 'B. aunt', 'C. cousin', 'D. teacher'], 3, '"teacher" là nghề nghiệp, 3 từ còn lại là quan hệ gia đình.'),
+            createQuestion('S1-V8', 'vocabulary', 'Odd word out (Numbers)', `Choose the odd word out:`, ['A. ninth', 'B. forty', 'C. sixteen', 'D. thirteen'], 0, '"ninth" là số thứ tự, các từ còn lại là số đếm.'),
+            createQuestion('S1-V9', 'vocabulary', 'Odd word out (Countries)', `Choose the odd word out:`, ['A. Japan', 'B. Vietnamese', 'C. Canada', 'D. Brazil'], 1, '"Vietnamese" là quốc tịch/ngôn ngữ, 3 từ kia là tên quốc gia.'),
+            createQuestion('S1-V10', 'vocabulary', 'Odd word out (Objects)', `Choose the odd word out:`, ['A. phone', 'B. key', 'C. Geography', 'D. umbrella'], 2, '"Geography" là môn học, 3 từ kia là đồ vật hằng ngày.'),
+
+            // Grammar (10: 7 câu + 3 lỗi sai)
+            createQuestion('S1-G1', 'grammar', 'Demonstratives', `______ are my new shoes here, and ______ are my old shoes over there.`, ['A. These / those', 'B. This / that', 'C. Those / these', 'D. That / this'], 0, 'Số nhiều ở gần dùng "these", số nhiều ở xa dùng "those".'),
+            createQuestion('S1-G2', 'grammar', 'Have got', `Sam ______ got a new bike. He loves it.`, ['A. have', 'B. is', 'C. does', 'D. has'], 3, 'Chủ ngữ số ít Sam + has got.'),
+            createQuestion('S1-G3', 'grammar', 'Possessive \'s', `This is my ______ bedroom. It is very big.`, ['A. brother', 'B. brother\'s', 'C. brothers', 'D. brothers\'s'], 1, 'Sở hữu cách danh từ số ít: brother\'s.'),
+            createQuestion('S1-G4', 'grammar', 'Can + V', `______ you speak French? – No, I can't.`, ['A. Do', 'B. Are', 'C. Can', 'D. Does'], 2, 'Câu trả lời "No, I can\'t" cho thấy câu hỏi dùng "Can".'),
+            createQuestion('S1-G5', 'grammar', 'Object pronouns', `Where is Anna? I want to talk to ______.`, ['A. she', 'B. her', 'C. hers', 'D. he'], 1, 'Sau giới từ "to" dùng đại từ tân ngữ "her".'),
+            createQuestion('S1-G6', 'grammar', 'Present simple', `My father ______ coffee in the morning. He drinks tea.`, ['A. doesn\'t drink', 'B. don\'t drink', 'C. not drink', 'D. isn\'t drink'], 0, 'Phủ định hiện tại đơn với chủ ngữ số ít: doesn\'t + V nguyên mẫu.'),
+            createQuestion('S1-G7', 'grammar', 'There is/are', `______ two bedrooms in my apartment.`, ['A. There is', 'B. It is', 'C. There are', 'D. They are'], 2, 'Danh từ số nhiều "two bedrooms" đi với "There are".'),
+            createQuestion('S1-G8', 'grammar', 'Error ID', `Find the error: There ${u('aren\'t')} ${u('much')} chairs in ${u('this')} room, so we need ${u('to get')} more.`, ['A. aren\'t', 'B. much', 'C. this', 'D. to get'], 1, '"chairs" đếm được số nhiều nên dùng "many", không dùng "much".'),
+            createQuestion('S1-G9', 'grammar', 'Error ID', `Find the error: My mother ${u('always is')} very happy when ${u('she')} ${u('cooks')} dinner.`, ['A. always is', 'B. she', 'C. cooks', 'D. very'], 0, 'Trạng từ tần suất đứng sau động từ "to be": is always.'),
+            createQuestion('S1-G10', 'grammar', 'Error ID', `Find the error: ${u('Where')} time do you ${u('usually')} have dinner ${u('with')} your family?`, ['A. Where', 'B. usually', 'C. with', 'D. dinner'], 0, 'Hỏi giờ dùng "What time", không dùng "Where time".'),
+
+            // Listening (10: 5 KET Part 1 tranh + 5 KET Part 3 hội thoại)
+            createQuestion('S1-L1', 'listening', 'KET Part 1', `Conversation 1: How much is the car?`, ['A', 'B', 'C'], 0, 'Người bán báo giá chiếc xe là one thousand pounds (£1,000).', {
+              audioText: 'How much is the car? – It was two thousand, now it is one thousand pounds.',
+              visuals: [svgCard('car_1000'), svgCard('car_2000'), svgCard('car_3000')]
+            }),
+            createQuestion('S1-L2', 'listening', 'KET Part 1', `Conversation 2: What is Elena going to take to the party?`, ['A', 'B', 'C'], 0, 'Elena mang pizza và cola tới bữa tiệc.', {
+              audioText: 'I am bringing a pizza and some cola to the party tonight.',
+              visuals: [svgCard('pizza_cola'), svgCard('cake_juice'), svgCard('water_fruit')]
+            }),
+            createQuestion('S1-L3', 'listening', 'KET Part 1', `Conversation 3: Where will Susan buy her eggs?`, ['A', 'B', 'C'], 1, 'Susan mua trứng trực tiếp ở trang trại (farm).', {
+              audioText: 'The supermarket is closed, so I will get fresh eggs at the farm.',
+              visuals: [svgCard('market_stall'), svgCard('farm_eggs'), svgCard('supermarket')]
+            }),
+            createQuestion('S1-L4', 'listening', 'KET Part 1', `Conversation 4: What time does the film begin?`, ['A', 'B', 'C'], 1, 'Phim bắt đầu lúc 7:30 (half past seven).', {
+              audioText: 'The film starts at half past seven, not seven o\'clock.',
+              visuals: [svgCard('clock_7'), svgCard('clock_730'), svgCard('clock_8')]
+            }),
+            createQuestion('S1-L5', 'listening', 'KET Part 1', `Conversation 5: How will the man travel to London?`, ['A', 'B', 'C'], 0, 'Anh ấy đi tàu hỏa (train) tới London.', {
+              audioText: 'The bus is full today, so I am going to London by train.',
+              visuals: [svgCard('train_img'), svgCard('bus_img'), svgCard('plane_img')]
+            }),
+            createQuestion('S1-L6', 'listening', 'KET Part 3', `Sports Centre — Swimming pool: What is the problem?`, ['A. It is too cold.', 'B. It is too hot.', 'C. It is too noisy.'], 0, 'Hồ bơi bị chê là quá lạnh (too cold).', {
+              audioText: 'I like the sports centre, but the swimming pool is always too cold.'
+            }),
+            createQuestion('S1-L7', 'listening', 'KET Part 3', `Sports Centre — Car park: What is the problem?`, ['A. It is too small.', 'B. It is too big.', 'C. It is not clean.'], 0, 'Bãi đỗ xe quá nhỏ (too small).', {
+              audioText: 'On Saturdays it is hard to find a space because the car park is very small.'
+            }),
+            createQuestion('S1-L8', 'listening', 'KET Part 3', `Sports Centre — Café: What is the problem?`, ['A. It is dirty.', 'B. It is very clean.', 'C. It is too small.'], 2, 'Quán cà phê quá nhỏ (too small).', {
+              audioText: 'The food in the café is nice, although the room is quite small.'
+            }),
+            createQuestion('S1-L9', 'listening', 'KET Part 3', `Sports Centre — Football club: What is the problem?`, ['A. It is expensive.', 'B. It starts late.', 'C. It starts early.'], 2, 'CLB bóng đá tập quá sớm (too early).', {
+              audioText: 'The football club is cheap, but training starts too early on Sunday.'
+            }),
+            createQuestion('S1-L10', 'listening', 'KET Part 3', `Sports Centre — Tennis lessons: What is the problem?`, ['A. They are cheap.', 'B. They are too long.', 'C. They are expensive.'], 2, 'Các buổi học tennis quá đắt (expensive).', {
+              audioText: 'I cannot join the tennis lessons because they are really expensive.'
+            }),
+
+            // Reading (10: 5 Cloze + 5 Comprehension)
+            ...buildReadingSet1(),
+
+            // Writing (5)
+            createQuestion('S1-W1', 'writing', 'Khẳng định', `Order the words: usually / my / dinner / has / family / at / seven .`, ['A. My family usually has dinner at seven.', 'B. Usually my family has at dinner seven.', 'C. My family has usually dinner at seven.'], 0, 'Trạng từ tần suất "usually" đứng trước động từ thường "has".'),
+            createQuestion('S1-W2', 'writing', 'Phủ định', `Order the words: my / not / have / does / sister / any / brothers .`, ['A. My does sister not have any brothers.', 'B. My sister does not have any brothers.', 'C. My sister not does have any brothers.'], 1, 'Cấu trúc phủ định hiện tại đơn: S + does not + V + O.'),
+            createQuestion('S1-W3', 'writing', 'Câu hỏi', `Order the words: kind / of / music / you / like / what / do ?`, ['A. Do what kind of music you like?', 'B. What kind of music you do like?', 'C. What kind of music do you like?'], 2, 'Câu hỏi Wh-: Wh-phrase + do/does + S + V?'),
+            createQuestion('S1-W4', 'writing', 'Câu ghép (and)', `Order the words: I / dinner / my / cook / and / brother / washes / the / dishes .`, ['A. I cook dinner and my brother washes the dishes.', 'B. I cook and dinner my brother washes the dishes.', 'C. Cook I dinner and my brother washes the dishes.'], 0, 'Nối hai mệnh đề độc lập bằng "and".'),
+            createQuestion('S1-W5', 'writing', 'Câu ghép (but)', `Order the words: likes / my / mother / tea / but / prefers / father / my / coffee .`, ['A. My mother likes but tea, my father prefers coffee.', 'B. My mother likes tea, but my father prefers coffee.', 'C. My mother tea likes, but prefers my father coffee.'], 1, 'Dùng "but" để nối hai vế tương phản.'),
+
+            // Communication (2)
+            createQuestion('S1-C1', 'communication', 'Phản hồi lời mời', `Nam: Would you like to come to my birthday party on Saturday? – Lan: ______`, ['A. Yes, I\'d love to. Thank you!', 'B. Yes, I do.', 'C. No, I wouldn\'t like.'], 0, 'Đáp lại lời mời lịch sự: "Yes, I\'d love to. Thank you!"'),
+            createQuestion('S1-C2', 'communication', 'Đồng tình phủ định', `Mai: I don't like getting up early on Mondays. – Nam: ______`, ['A. So do I.', 'B. Neither can I.', 'C. Neither do I.'], 2, 'Đồng tình với câu phủ định hiện tại đơn dùng "Neither do I."')
+          ]
+        },
+
+        set2: {
+          id: 'set2',
+          name: 'Đề 2 — Ngân Hàng Luyện Tập A',
+          desc: 'Tập trung phát âm, từ vựng sinh hoạt, ngữ pháp cơ bản & bài đọc KET.',
+          questions: [
+            createQuestion('S2-P1', 'pronunciation', 'Nguyên âm', `Choose the word whose underlined part is pronounced differently:`, [`h${u('a')}te`, `c${u('a')}ke`, `l${u('a')}ke`, `h${u('a')}t`], 3, '"hat" có nguyên âm ngắn khác với "hate, cake, lake".'),
+            createQuestion('S2-P2', 'pronunciation', 'Phụ âm', `Choose the word whose underlined part is pronounced differently:`, [`${u('h')}ome`, `${u('h')}onest`, `${u('h')}ouse`, `${u('h')}obby`], 1, '"honest" có âm câm ở đầu, khác với "home, house, hobby".'),
+            createQuestion('S2-P3', 'pronunciation', 'Đuôi -s/-es', `Choose the word whose underlined part is pronounced differently:`, [`bag${u('s')}`, `pen${u('s')}`, `hat${u('s')}`, `toy${u('s')}`], 2, '"hats" kết thúc bằng phụ âm vô thanh /t/ nên âm cuối khác nhóm.'),
+
+            createQuestion('S2-V1', 'vocabulary', 'Daily activities', `My brother ______ his teeth twice a day.`, ['A. washes', 'B. cuts', 'C. makes', 'D. brushes'], 3, 'Cụm cố định: brush teeth (đánh răng).'),
+            createQuestion('S2-V2', 'vocabulary', 'Free time', `Mai enjoys ______ the Internet after school.`, ['A. watching', 'B. making', 'C. surfing', 'D. taking'], 2, 'Cụm cố định: surf the Internet (lướt web).'),
+            createQuestion('S2-V3', 'vocabulary', 'Sports', `People wear goggles and swim in a pool when they do ______.`, ['A. golf', 'B. cycling', 'C. basketball', 'D. swimming'], 3, 'Đeo kính bơi và bơi trong hồ là "swimming".'),
+            createQuestion('S2-V4', 'vocabulary', 'Food & drink', `Vegetarians don't eat ______.`, ['A. vegetables', 'B. meat', 'C. fruit', 'D. rice'], 1, 'Người ăn chay không ăn thịt (meat).'),
+            createQuestion('S2-V5', 'vocabulary', 'Daily routines', `I always ______ my bed in the morning.`, ['A. do', 'B. make', 'C. take', 'D. wash'], 1, 'Cụm cố định: make the bed (dọn giường).'),
+            createQuestion('S2-V6', 'vocabulary', 'Sports', `The football ______ is full of fans every Saturday.`, ['A. court', 'B. pool', 'C. stadium', 'D. gym'], 2, 'Sân vận động bóng đá là "stadium".'),
+            createQuestion('S2-V7', 'vocabulary', 'Odd word out (Numbers)', `Choose the odd word out:`, ['A. ten', 'B. twenty', 'C. sixty', 'D. black'], 3, '"black" là màu sắc, 3 từ kia là số đếm.'),
+            createQuestion('S2-V8', 'vocabulary', 'Odd word out (Countries)', `Choose the odd word out:`, ['A. Canada', 'B. Mexico', 'C. England', 'D. Brazilian'], 3, '"Brazilian" là quốc tịch, 3 từ kia là tên nước.'),
+            createQuestion('S2-V9', 'vocabulary', 'Odd word out (Objects)', `Choose the odd word out:`, ['A. umbrella', 'B. wallet', 'C. glasses', 'D. kitchen'], 3, '"kitchen" là phòng, 3 từ kia là đồ vật cá nhân.'),
+            createQuestion('S2-V10', 'vocabulary', 'Odd word out (Subjects)', `Choose the odd word out:`, ['A. Tuesday', 'B. Physics', 'C. Geography', 'D. Literature'], 0, '"Tuesday" là thứ, 3 từ kia là môn học.'),
+
+            createQuestion('S2-G1', 'grammar', 'Demonstratives', `Who is ______ girl over there?`, ['A. that', 'B. these', 'C. those', 'D. this'], 0, 'Người/vật số ít ở xa dùng "that".'),
+            createQuestion('S2-G2', 'grammar', 'Have got', `______ you got any brothers or sisters?`, ['A. Have', 'B. Has', 'C. Do', 'D. Are'], 0, 'Câu hỏi với "got" + chủ ngữ "you" dùng "Have".'),
+            createQuestion('S2-G3', 'grammar', 'Possessive \'s', `The ______ playground is behind the school.`, ['A. childrens', 'B. childrens\'', 'C. children\'s', 'D. child'], 2, 'Danh từ số nhiều bất quy tắc "children" thêm \'s: children\'s.'),
+            createQuestion('S2-G4', 'grammar', 'Can + V', `He can ______ three languages.`, ['A. speaks', 'B. speak', 'C. to speak', 'D. speaking'], 1, 'Sau động từ khuyết thiếu "can" là động từ nguyên mẫu không "to".'),
+            createQuestion('S2-G5', 'grammar', 'Subject pronouns', `My parents are teachers. ______ work at a high school.`, ['A. Them', 'B. Their', 'C. We', 'D. They'], 3, 'Chủ ngữ thay thế cho "My parents" là "They".'),
+            createQuestion('S2-G6', 'grammar', 'Present simple', `______ your sister live in Hanoi?`, ['A. Is', 'B. Are', 'C. Do', 'D. Does'], 3, 'Câu hỏi hiện tại đơn với chủ ngữ số ít "your sister" dùng "Does".'),
+            createQuestion('S2-G7', 'grammar', 'There is/are', `There ______ any books on the table.`, ['A. is', 'B. are', 'C. aren\'t', 'D. isn\'t'], 2, 'Câu phủ định với "any" + danh từ số nhiều "books" dùng "aren\'t".'),
+            createQuestion('S2-G8', 'grammar', 'Error ID', `Find the error: I ${u('don\'t')} have ${u('some')} money ${u('to buy')} ${u('this')} bag.`, ['A. don\'t', 'B. some', 'C. to buy', 'D. this'], 1, 'Câu phủ định dùng "any", không dùng "some".'),
+            createQuestion('S2-G9', 'grammar', 'Error ID', `Find the error: ${u('Tom')} ${u('is late never')} for class ${u('on')} ${u('Mondays')}.`, ['A. Tom', 'B. is late never', 'C. on', 'D. Mondays'], 1, 'Trạng từ tần suất đứng sau "to be": is never late.'),
+            createQuestion('S2-G10', 'grammar', 'Error ID', `Find the error: ${u('How old')} ${u('is')} ${u('you')}? – I am ${u('twelve')}.`, ['A. How old', 'B. is', 'C. you', 'D. twelve'], 2, 'Chủ ngữ "you" đi với "are", không dùng "is".'),
+
+            createQuestion('S2-L1', 'listening', 'KET Part 1', `Conversation 1: Where will the man and woman meet?`, ['A', 'B', 'C'], 2, 'Hai người hẹn gặp nhau ở quán cà phê (café).', {
+              audioText: 'Let us not meet at the station. Let us meet at the café.',
+              visuals: [svgCard('meet_school'), svgCard('meet_park'), svgCard('meet_cafe')]
+            }),
+            createQuestion('S2-L2', 'listening', 'KET Part 1', `Conversation 2: Which room will the woman stay in?`, ['A', 'B', 'C'], 1, 'Lễ tân đổi sang phòng số 23.', {
+              audioText: 'Room 6 is being painted, so you will stay in room 23.',
+              visuals: [svgCard('room_6'), svgCard('room_23'), svgCard('room_43')]
+            }),
+            createQuestion('S2-L3', 'listening', 'KET Part 1', `Conversation 3: What will the boy wear in the race?`, ['A', 'B', 'C'], 1, 'Cậu bé đội mũ len và mặc áo thể thao.', {
+              audioText: 'I cannot find my spotted shirt, so I will wear the green shirt and my hat.',
+              visuals: [svgCard('shirt_plain'), svgCard('shirt_hat'), svgCard('shirt_spots')]
+            }),
+            createQuestion('S2-L4', 'listening', 'KET Part 1', `Conversation 4: What colour will the room be?`, ['A', 'B', 'C'], 0, 'Căn phòng sẽ được sơn màu vàng (yellow).', {
+              audioText: 'We thought about blue, but yellow makes the room brighter.',
+              visuals: [svgCard('color_yellow'), svgCard('color_blue'), svgCard('color_orange')]
+            }),
+            createQuestion('S2-L5', 'listening', 'KET Part 1', `Conversation 5: What is George doing now?`, ['A', 'B', 'C'], 0, 'George đang học bài trong thư viện.', {
+              audioText: 'George is not playing tennis now; he is studying in the library.',
+              visuals: [svgCard('study_img'), svgCard('volley_img'), svgCard('drive_img')]
+            }),
+            createQuestion('S2-L6', 'listening', 'KET Part 3', `Shopping trip — Alison: What did she buy?`, ['A. Mobile phone', 'B. Suitcase', 'C. Video'], 1, 'Alison mua một chiếc vali (suitcase).', {
+              audioText: 'Alison bought a new suitcase for her holiday next month.'
+            }),
+            createQuestion('S2-L7', 'listening', 'KET Part 3', `Shopping trip — Helen: What did she buy?`, ['A. Magazine', 'B. Shoes', 'C. Picture'], 1, 'Helen mua giày (shoes).', {
+              audioText: 'Helen found a nice pair of brown shoes in the market.'
+            }),
+            createQuestion('S2-L8', 'listening', 'KET Part 3', `Shopping trip — Lucy: What did she buy?`, ['A. Glasses', 'B. Picture', 'C. Sweater'], 2, 'Lucy mua áo len (sweater).', {
+              audioText: 'Lucy bought a warm wool sweater for winter.'
+            }),
+            createQuestion('S2-L9', 'listening', 'KET Part 3', `Shopping trip — Kerry: What did she buy?`, ['A. Picture', 'B. Magazine', 'C. CD'], 1, 'Kerry mua tạp chí (magazine).', {
+              audioText: 'Kerry only bought a music magazine at the bookshop.'
+            }),
+            createQuestion('S2-L10', 'listening', 'KET Part 3', `Shopping trip — Jo: What did she buy?`, ['A. Magazine', 'B. CD', 'C. Picture'], 2, 'Jo mua tranh (picture).', {
+              audioText: 'Jo bought a small picture for her bedroom wall.'
+            }),
+
+            ...buildReadingSet2(),
+
+            createQuestion('S2-W1', 'writing', 'Khẳng định', `Order the words: friends / plays / my / football / every / his / brother / weekend / with .`, ['A. My brother plays football with his friends every weekend.', 'B. My brother plays with football his friends every weekend.', 'C. Brother my plays football with his friends every weekend.'], 0, 'Trật tự chuẩn: S + V + O + giới từ + thời gian.'),
+            createQuestion('S2-W2', 'writing', 'Phủ định', `Order the words: work / in / does / uncle / my / not / a / bank / in / this / city .`, ['A. My uncle not does work in a bank in this city.', 'B. My uncle does not work in a bank in this city.', 'C. My uncle does not in a bank work in this city.'], 1, 'Phủ định hiện tại đơn: does not + V.'),
+            createQuestion('S2-W3', 'writing', 'Câu hỏi', `Order the words: time / first / does / what / class / start / your / Tuesdays / on ?`, ['A. What time your first class does start on Tuesdays?', 'B. What does time your first class start on Tuesdays?', 'C. What time does your first class start on Tuesdays?'], 2, 'Wh-phrase "What time" + does + S + V.'),
+            createQuestion('S2-W4', 'writing', 'Câu ghép (and)', `Order the words: we / lunch / have / at / school / and / then / we / go / to / the / library .`, ['A. We have lunch at school and then we go to the library.', 'B. We lunch have at school and then we go to the library.', 'C. We have lunch at school and then go we to the library.'], 0, 'Hai mệnh đề nối với nhau bằng "and".'),
+            createQuestion('S2-W5', 'writing', 'Câu ghép (but)', `Order the words: I / like / swimming / but / my / brother / prefers / playing / chess / at / home .`, ['A. I like swimming but my brother prefers playing chess at home.', 'B. I like swimming but my brother playing prefers chess at home.', 'C. I like swimming but my brother prefers chess playing at home.'], 0, 'Dùng "but" biểu thị sự đối lập sở thích.'),
+
+            createQuestion('S2-C1', 'communication', 'Phản hồi cảm ơn', `A: Thank you very much for your help. – B: ______`, ['A. Yes, please.', 'B. It\'s my pleasure.', 'C. Good luck!'], 1, 'Đáp lại lời cảm ơn lịch sự: "It\'s my pleasure."'),
+            createQuestion('S2-C2', 'communication', 'Hỏi đường', `A: Excuse me, where is the post office? – B: ______`, ['A. It\'s very expensive.', 'B. I\'m going by bus.', 'C. Go straight and turn left at the corner.'], 2, 'Chỉ đường cụ thể: "Go straight and turn left at the corner."')
+          ]
+        },
+
+        set3: {
+          id: 'set3',
+          name: 'Đề 3 — Ngân Hàng Luyện Tập B',
+          desc: 'Tăng cường câu hỏi bẫy ngữ pháp, mệnh đề nối or/so & bài đọc KET.',
+          questions: [
+            createQuestion('S3-P1', 'pronunciation', 'Nguyên âm', `Choose the word whose underlined part is pronounced differently:`, [`c${u('o')}me`, `h${u('o')}me`, `b${u('o')}ne`, `n${u('o')}te`], 0, '"come" có âm nguyên âm khác với "home, bone, note".'),
+            createQuestion('S3-P2', 'pronunciation', 'Phụ âm', `Choose the word whose underlined part is pronounced differently:`, [`s${u('ea')}t`, `s${u('e')}ven`, `s${u('u')}mmer`, `${u('s')}ugar`], 3, '"sugar" có âm đầu khác nhóm "seat, seven, summer".'),
+            createQuestion('S3-P3', 'pronunciation', 'Đuôi -s/-es', `Choose the word whose underlined part is pronounced differently:`, [`watche${u('s')}`, `book${u('s')}`, `classe${u('s')}`, `boxe${u('s')}`], 1, '"books" có đuôi khác nhóm thêm -es tạo âm tiết riêng.'),
+
+            createQuestion('S3-V1', 'vocabulary', 'Daily activities', `Tom ______ the bus to school every morning.`, ['A. gets', 'B. takes', 'C. makes', 'D. does'], 1, 'Cụm cố định: take the bus (đi xe buýt).'),
+            createQuestion('S3-V2', 'vocabulary', 'Free time', `He likes ______ photos of animals.`, ['A. making', 'B. doing', 'C. playing', 'D. taking'], 3, 'Cụm cố định: take photos (chụp ảnh).'),
+            createQuestion('S3-V3', 'vocabulary', 'Sports', `You need a racket and a ball to play ______.`, ['A. football', 'B. tennis', 'C. swimming', 'D. golf'], 1, 'Tennis sử dụng vợt (racket) và bóng.'),
+            createQuestion('S3-V4', 'vocabulary', 'Food & drink', `We need some ______ to make a salad: tomatoes, lettuce and cucumbers.`, ['A. fruits', 'B. meats', 'C. drinks', 'D. vegetables'], 3, 'Cà chua, xà lách, dưa leo là "vegetables" (rau củ).'),
+            createQuestion('S3-V5', 'vocabulary', 'Daily routines', `The students ______ home at 4 p.m. and take a rest.`, ['A. do', 'B. have', 'C. make', 'D. get'], 3, 'Cụm cố định: get home (về nhà).'),
+            createQuestion('S3-V6', 'vocabulary', 'Food & drink', `I'm thirsty. Can I have a bottle of ______?`, ['A. rice', 'B. bread', 'C. noodles', 'D. water'], 3, 'Một chai nước: "a bottle of water".'),
+            createQuestion('S3-V7', 'vocabulary', 'Odd word out (Numbers)', `Choose the odd word out:`, ['A. third', 'B. fifth', 'C. second', 'D. twelve'], 3, '"twelve" là số đếm, 3 từ kia là số thứ tự.'),
+            createQuestion('S3-V8', 'vocabulary', 'Odd word out (Countries)', `Choose the odd word out:`, ['A. French', 'B. German', 'C. Korean', 'D. Spain'], 3, '"Spain" là tên nước, 3 từ kia là quốc tịch/ngôn ngữ.'),
+            createQuestion('S3-V9', 'vocabulary', 'Odd word out (Objects)', `Choose the odd word out:`, ['A. pencil', 'B. ruler', 'C. classroom', 'D. eraser'], 2, '"classroom" là phòng học, 3 từ kia là đồ dùng học tập.'),
+            createQuestion('S3-V10', 'vocabulary', 'Odd word out (Subjects)', `Choose the odd word out:`, ['A. Biology', 'B. PE', 'C. Literature', 'D. Wednesday'], 3, '"Wednesday" là thứ, 3 từ kia là môn học.'),
+
+            createQuestion('S3-G1', 'grammar', 'Demonstratives', `______ shoes in the shop window are very expensive.`, ['A. This', 'B. That', 'C. These', 'D. Those'], 3, 'Số nhiều ở xa dùng "those".'),
+            createQuestion('S3-G2', 'grammar', 'Have got', `She ______ got a car. She goes to work by bus.`, ['A. haven\'t', 'B. don\'t', 'C. hasn\'t', 'D. doesn\'t'], 2, 'Chủ ngữ số ít "She" + hasn\'t got.'),
+            createQuestion('S3-G3', 'grammar', 'Possessive \'s', `Whose bag is this? – It's ______.`, ['A. Lan', 'B. Lan\'s', 'C. Lans', 'D. of Lan'], 1, 'Sở hữu cách tên riêng: Lan\'s.'),
+            createQuestion('S3-G4', 'grammar', 'Can + V', `My little sister ______ swim yet.`, ['A. can', 'B. isn\'t can', 'C. can\'t', 'D. doesn\'t can'], 2, 'Phủ định với "can" là "can\'t".'),
+            createQuestion('S3-G5', 'grammar', 'Object pronouns', `I don't know these girls. Do you know ______?`, ['A. they', 'B. them', 'C. their', 'D. we'], 1, 'Tân ngữ thay thế cho "these girls" là "them".'),
+            createQuestion('S3-G6', 'grammar', 'Present simple', `The shop ______ at 8 a.m. and closes at 9 p.m.`, ['A. open', 'B. opening', 'C. opens', 'D. is open'], 2, 'Chủ ngữ số ít "The shop" chia động từ thêm -s: opens.'),
+            createQuestion('S3-G7', 'grammar', 'There is/are', `______ any eggs in the fridge?`, ['A. Is there', 'B. Are there', 'C. Do there', 'D. Have there'], 1, 'Câu hỏi với danh từ số nhiều "eggs" dùng "Are there".'),
+            createQuestion('S3-G8', 'grammar', 'Error ID', `Find the error: ${u('How much')} ${u('apples')} do you ${u('want')}? I ${u('need')} five.`, ['A. How much', 'B. apples', 'C. want', 'D. need'], 0, '"apples" đếm được số nhiều nên hỏi "How many".'),
+            createQuestion('S3-G9', 'grammar', 'Error ID', `Find the error: ${u('My parents')} ${u('usually are')} at home ${u('in the evening')}.`, ['A. My parents', 'B. usually are', 'C. in the evening', 'D. home'], 1, 'Trạng từ tần suất đứng sau "are": are usually.'),
+            createQuestion('S3-G10', 'grammar', 'Error ID', `Find the error: ${u('When')} ${u('does')} he ${u('goes')} to school?`, ['A. When', 'B. does', 'C. goes', 'D. school'], 2, 'Sau trợ động từ "does" động từ về nguyên mẫu: go.'),
+
+            createQuestion('S3-L1', 'listening', 'KET Part 1', `Conversation 1: How much is the car?`, ['A', 'B', 'C'], 1, 'Chiếc xe có giá £2,000.', {
+              audioText: 'The blue car is two thousand pounds.',
+              visuals: [svgCard('car_1000'), svgCard('car_2000'), svgCard('car_3000')]
+            }),
+            createQuestion('S3-L2', 'listening', 'KET Part 1', `Conversation 2: What time does the film begin?`, ['A', 'B', 'C'], 2, 'Phim bắt đầu lúc 8:00.', {
+              audioText: 'Do not arrive at seven; the film begins at eight o\'clock.',
+              visuals: [svgCard('clock_7'), svgCard('clock_730'), svgCard('clock_8')]
+            }),
+            createQuestion('S3-L3', 'listening', 'KET Part 1', `Conversation 3: Where will Susan buy her eggs?`, ['A', 'B', 'C'], 2, 'Susan mua trứng ở siêu thị (store).', {
+              audioText: 'I am going to the supermarket to buy eggs and milk.',
+              visuals: [svgCard('market_stall'), svgCard('farm_eggs'), svgCard('supermarket')]
+            }),
+            createQuestion('S3-L4', 'listening', 'KET Part 1', `Conversation 4: How will the man travel to London?`, ['A', 'B', 'C'], 2, 'Anh ấy đi máy bay (plane).', {
+              audioText: 'It is a long trip, so I will fly to London.',
+              visuals: [svgCard('train_img'), svgCard('bus_img'), svgCard('plane_img')]
+            }),
+            createQuestion('S3-L5', 'listening', 'KET Part 1', `Conversation 5: Where will the man and woman meet?`, ['A', 'B', 'C'], 0, 'Họ gặp nhau ở trường (school).', {
+              audioText: 'Let us meet outside the school at four.',
+              visuals: [svgCard('meet_school'), svgCard('meet_park'), svgCard('meet_cafe')]
+            }),
+            createQuestion('S3-L6', 'listening', 'KET Part 3', `Party plan — Amy: What job will she do?`, ['A. Book the room', 'B. Buy party food', 'C. Plan the music'], 1, 'Amy phụ trách mua đồ ăn tiệc (buy party food).', {
+              audioText: 'Amy is going to buy the party food tomorrow.'
+            }),
+            createQuestion('S3-L7', 'listening', 'KET Part 3', `Party plan — James: What job will he do?`, ['A. Plan the music', 'B. Invite guests', 'C. Get drinks'], 2, 'James phụ trách chuẩn bị đồ uống (get drinks).', {
+              audioText: 'James will get the drinks from the supermarket.'
+            }),
+            createQuestion('S3-L8', 'listening', 'KET Part 3', `Party plan — Claire: What job will she do?`, ['A. Invite guests', 'B. Make cake', 'C. Plan the music'], 1, 'Claire làm bánh sinh nhật (make cake).', {
+              audioText: 'Claire offered to make the birthday cake.'
+            }),
+            createQuestion('S3-L9', 'listening', 'KET Part 3', `Party plan — Tom: What job will he do?`, ['A. Get drinks', 'B. Put up balloons', 'C. Make cake'], 1, 'Tom trang trí bóng bay (put up balloons).', {
+              audioText: 'Tom will put up the balloons before guests arrive.'
+            }),
+            createQuestion('S3-L10', 'listening', 'KET Part 3', `Party plan — Jane: What job will she do?`, ['A. Invite guests', 'B. Buy a present', 'C. Plan the music'], 0, 'Jane gửi thiệp mời khách (invite guests).', {
+              audioText: 'Jane is sending the invitations to all guests.'
+            }),
+
+            ...buildReadingSet3(),
+
+            createQuestion('S3-W1', 'writing', 'Khẳng định', `Order the words: tea / my / drink / kitchen / green / in / the / parents / every / morning .`, ['A. My parents drink green tea in the kitchen every morning.', 'B. My parents green drink tea in the kitchen every morning.', 'C. My parents drink green tea every in the kitchen morning.'], 0, 'Trạng từ nơi chốn "in the kitchen" đứng trước trạng từ thời gian "every morning".'),
+            createQuestion('S3-W2', 'writing', 'Phủ định', `Order the words: father / drink / in / does / evening / coffee / my / the / not .`, ['A. My father does not coffee drink in the evening.', 'B. My father not does drink coffee in the evening.', 'C. My father does not drink coffee in the evening.'], 2, 'Phủ định hiện tại đơn: does not + drink + coffee + in the evening.'),
+            createQuestion('S3-W3', 'writing', 'Câu hỏi', `Order the words: grandparents / do / live / your / where / in / the / north / of / Vietnam ?`, ['A. Where do your grandparents live in the north of Vietnam?', 'B. Where your grandparents do live in the north of Vietnam?', 'C. Where do live your grandparents in the north of Vietnam?'], 0, 'Đảo trợ động từ "do" lên trước chủ ngữ sau "Where".'),
+            createQuestion('S3-W4', 'writing', 'Câu ghép (or)', `Order the words: we / eat / rice / for / lunch / or / we / have / noodles / at / the / school / canteen .`, ['A. We eat rice for lunch or we have noodles at the school canteen.', 'B. We eat rice for lunch or have we noodles at the school canteen.', 'C. We rice eat for lunch or we have noodles at the school canteen.'], 0, 'Dùng "or" nối hai lựa chọn bữa trưa.'),
+            createQuestion('S3-W5', 'writing', 'Câu ghép (but)', `Order the words: room / small / is / but / the / it / has / big / a / window / near / the / bed .`, ['A. The room is small but it a big window has near the bed.', 'B. The room is small but it has a big window near the bed.', 'C. The room small is but it has a big window near the bed.'], 1, 'Cụm danh từ chuẩn: a big window.'),
+
+            createQuestion('S3-C1', 'communication', 'Xin lỗi', `A: I'm sorry I'm late. – B: ______`, ['A. Of course.', 'B. That\'s OK. Come in and sit down.', 'C. Thank you very much.'], 1, 'Đáp lại lời xin lỗi tự nhiên: "That\'s OK. Come in and sit down."'),
+            createQuestion('S3-C2', 'communication', 'Xin phép', `A: Do you mind if I open the window? – B: ______`, ['A. No, go ahead.', 'B. Yes, I\'d love to.', 'C. Thanks, I can\'t.'], 0, '"No, go ahead" nghĩa là "Không phiền đâu, bạn cứ mở đi".')
+          ]
+        }
+      };
+
+      function buildReadingSet1() {
+        const passage1 = 'Cooking is becoming a popular hobby for many teenagers. Young people watch videos online and (34) ________ new recipes at home. Some teens also join cooking clubs at school, where they learn how to prepare simple and healthy meals. Maria Lopez is a fifteen-year-old cook. She started cooking two years ago when her grandmother showed her how to (35) ________ bread. Maria is very busy during the week, so she only cooks (36) ________ Sundays. She is not interested in making (37) ________ food like burgers and pizza. Last month, a local newspaper wrote an (38) ________ about her on its website.';
+        const passage2 = 'Hoi An is a small old city in central Viet Nam. It is special because you can see the past and the present in one place. Every evening, thousands of colourful lanterns light up the streets. Walking around the Ancient Town in the early morning is quiet and cool. You should also visit the Japanese Covered Bridge. It is about 400 years old, and it is a symbol of the town. If you do not like walking a lot, you can hire a bicycle and ride to the green rice fields outside the town. The tailors in town can make a shirt or a dress for you in a day or two.';
+        return [
+          createQuestion('S1-R1', 'reading', 'Cloze test', 'Gap (34): Choose the correct option.', ['A. keep', 'B. give', 'C. try'], 2, 'try new recipes: thử công thức nấu ăn mới.', { passageTitle: 'Reading 1 — A Young Cook', passage: passage1 }),
+          createQuestion('S1-R2', 'reading', 'Cloze test', 'Gap (35): Choose the correct option.', ['A. make', 'B. do', 'C. take'], 0, 'make bread: làm bánh mì.', { passageTitle: 'Reading 1 — A Young Cook', passage: passage1 }),
+          createQuestion('S1-R3', 'reading', 'Cloze test', 'Gap (36): Choose the correct option.', ['A. on', 'B. in', 'C. at'], 0, 'Trước thứ trong tuần dùng "on" (on Sundays).', { passageTitle: 'Reading 1 — A Young Cook', passage: passage1 }),
+          createQuestion('S1-R4', 'reading', 'Cloze test', 'Gap (37): Choose the correct option.', ['A. hard', 'B. fast', 'C. short'], 1, 'fast food: thức ăn nhanh.', { passageTitle: 'Reading 1 — A Young Cook', passage: passage1 }),
+          createQuestion('S1-R5', 'reading', 'Cloze test', 'Gap (38): Choose the correct option.', ['A. address', 'B. picture', 'C. article'], 2, 'an article: một bài báo.', { passageTitle: 'Reading 1 — A Young Cook', passage: passage1 }),
+          createQuestion('S1-R6', 'reading', 'Multiple choice', 'Why did the author write this text?', ['A. To tell visitors how to make a dress.', 'B. To compare Hoi An with other cities.', 'C. To give tips about what to see and do in Hoi An.'], 2, 'Bài giới thiệu điểm đến, món ăn và hoạt động ở Hội An.', { passageTitle: 'Reading 2 — Must-See Hoi An', passage: passage2 }),
+          createQuestion('S1-R7', 'reading', 'Multiple choice', 'The word "It" in paragraph 2 refers to:', ['A. the Ancient Town', 'B. the Japanese Covered Bridge', 'C. the early morning'], 1, '"It" thay thế cho "the Japanese Covered Bridge".', { passageTitle: 'Reading 2 — Must-See Hoi An', passage: passage2 }),
+          createQuestion('S1-R8', 'reading', 'Multiple choice', 'What happens every evening in Hoi An?', ['A. The streets are closed to visitors.', 'B. Thousands of lanterns light up the streets.', 'C. The old houses change colour.'], 1, 'Mỗi tối hàng nghìn đèn lồng thắp sáng phố cổ.', { passageTitle: 'Reading 2 — Must-See Hoi An', passage: passage2 }),
+          createQuestion('S1-R9', 'reading', 'Multiple choice', 'How can people see the area outside the town?', ['A. By hiring a bicycle', 'B. By taking a boat', 'C. By catching a train'], 0, 'Bài gợi ý "hire a bicycle" (thuê xe đạp).', { passageTitle: 'Reading 2 — Must-See Hoi An', passage: passage2 }),
+          createQuestion('S1-R10', 'reading', 'Multiple choice', 'What is true about the tailors in Hoi An?', ['A. They only sell old clothes.', 'B. They can make clothes very quickly.', 'C. They work at the night market.'], 1, 'Thợ may có thể may áo/váy trong 1–2 ngày.', { passageTitle: 'Reading 2 — Must-See Hoi An', passage: passage2 })
+        ];
+      }
+
+      function buildReadingSet2() {
+        const p1 = 'Nowadays, many young people enjoy watching short fitness videos online. Teenage fitness vloggers inspire others to stay active and (1) ________ healthy habits. Maya always tries to (2) ________ time for exercise, even when she has a lot of homework. During the week, she focuses (3) ________ school subjects and only films new videos on Saturday mornings, showing easy (4) ________ that beginners can do at home. Thousands of students leave positive (5) ________ under her videos.';
+        const p2 = 'Hanoi, the capital city of Viet Nam, is famous for its rich history and lively streets. Cycling is becoming a popular way to see local life up close. I recommend starting your ride in the Old Quarter early in the morning. It is very quiet before 7 a.m., and you can watch people exercising around Hoan Kiem Lake. West Lake offers a flat, 17-kilometre path with beautiful views. Cycling makes you hungry, so you can stop at a sidewalk stall for pho or banh mi.';
+        return [
+          createQuestion('S2-R1', 'reading', 'Cloze test', 'Gap (1): Choose the correct option.', ['A. build', 'B. catch', 'C. break'], 0, 'build healthy habits: xây dựng thói quen lành mạnh.', { passageTitle: 'Reading 1 — Teenage Fitness Vloggers', passage: p1 }),
+          createQuestion('S2-R2', 'reading', 'Cloze test', 'Gap (2): Choose the correct option.', ['A. do', 'B. make', 'C. take'], 1, 'make time for exercise: dành thời gian tập thể dục.', { passageTitle: 'Reading 1 — Teenage Fitness Vloggers', passage: p1 }),
+          createQuestion('S2-R3', 'reading', 'Cloze test', 'Gap (3): Choose the correct option.', ['A. at', 'B. in', 'C. on'], 2, 'focus on: tập trung vào.', { passageTitle: 'Reading 1 — Teenage Fitness Vloggers', passage: p1 }),
+          createQuestion('S2-R4', 'reading', 'Cloze test', 'Gap (4): Choose the correct option.', ['A. exercises', 'B. subjects', 'C. recipes'], 0, 'easy exercises: bài tập đơn giản.', { passageTitle: 'Reading 1 — Teenage Fitness Vloggers', passage: p1 }),
+          createQuestion('S2-R5', 'reading', 'Cloze test', 'Gap (5): Choose the correct option.', ['A. tickets', 'B. comments', 'C. rules'], 1, 'positive comments: bình luận tích cực.', { passageTitle: 'Reading 1 — Teenage Fitness Vloggers', passage: p1 }),
+          createQuestion('S2-R6', 'reading', 'Multiple choice', 'Why did the author write this text?', ['A. To explain bridge history.', 'B. To recommend cycling routes and food in Hanoi.', 'C. To compare bike prices.'], 1, 'Bài gợi ý cung đường đạp xe và ẩm thực Hà Nội.', { passageTitle: 'Reading 2 — Exploring Hanoi on Two Wheels', passage: p2 }),
+          createQuestion('S2-R7', 'reading', 'Multiple choice', 'The word "It" refers to:', ['A. the Old Quarter', 'B. Hoan Kiem Lake', 'C. Long Bien Bridge'], 0, '"It" chỉ khu Phố Cổ (the Old Quarter).', { passageTitle: 'Reading 2 — Exploring Hanoi on Two Wheels', passage: p2 }),
+          createQuestion('S2-R8', 'reading', 'Multiple choice', 'When is the Old Quarter very quiet?', ['A. Late at night', 'B. In the afternoon', 'C. Before 7 a.m.'], 2, 'Trước 7 giờ sáng khu vực này rất yên tĩnh.', { passageTitle: 'Reading 2 — Exploring Hanoi on Two Wheels', passage: p2 }),
+          createQuestion('S2-R9', 'reading', 'Multiple choice', 'How long is the path around West Lake?', ['A. 7 km', 'B. 17 km', 'C. 70 km'], 1, 'Đường quanh Hồ Tây dài 17 km.', { passageTitle: 'Reading 2 — Exploring Hanoi on Two Wheels', passage: p2 }),
+          createQuestion('S2-R10', 'reading', 'Multiple choice', 'What can cyclists eat when hungry?', ['A. Hotel buffet', 'B. Pho or banh mi at sidewalk stalls', 'C. Frozen pizza'], 1, 'Ăn phở hoặc bánh mì tại quán vỉa hè.', { passageTitle: 'Reading 2 — Exploring Hanoi on Two Wheels', passage: p2 })
+        ];
+      }
+
+      function buildReadingSet3() {
+        const p1 = 'Eating a balanced lunch helps students stay energetic. More students are bringing homemade lunches to choose fresh (1) ________ such as vegetables and lean meat. It is also a great way to (2) ________ money every week. Daniela is very interested (3) ________ cooking simple meals. Her classmates ask her to (4) ________ cooking tips. Healthy eating is the (5) ________ to a strong body.';
+        const p2 = 'A digital detox means turning off smartphones, computers, and TVs for 24 or 48 hours on weekends. At first, not checking your phone feels strange, but after a few hours most people feel calmer and more relaxed. Without screens, you can read a book, play board games with family, ride a bike, or try a new recipe.';
+        return [
+          createQuestion('S3-R1', 'reading', 'Cloze test', 'Gap (1): Choose the correct option.', ['A. ingredients', 'B. subjects', 'C. clothes'], 0, 'fresh ingredients: nguyên liệu tươi.', { passageTitle: 'Reading 1 — Healthy School Lunches', passage: p1 }),
+          createQuestion('S3-R2', 'reading', 'Cloze test', 'Gap (2): Choose the correct option.', ['A. spend', 'B. save', 'C. pay'], 1, 'save money: tiết kiệm tiền.', { passageTitle: 'Reading 1 — Healthy School Lunches', passage: p1 }),
+          createQuestion('S3-R3', 'reading', 'Cloze test', 'Gap (3): Choose the correct option.', ['A. on', 'B. at', 'C. in'], 2, 'interested in: thích thú/quan tâm tới.', { passageTitle: 'Reading 1 — Healthy School Lunches', passage: p1 }),
+          createQuestion('S3-R4', 'reading', 'Cloze test', 'Gap (4): Choose the correct option.', ['A. share', 'B. join', 'C. borrow'], 0, 'share cooking tips: chia sẻ mẹo nấu ăn.', { passageTitle: 'Reading 1 — Healthy School Lunches', passage: p1 }),
+          createQuestion('S3-R5', 'reading', 'Cloze test', 'Gap (5): Choose the correct option.', ['A. key', 'B. door', 'C. map'], 0, 'the key to: chìa khóa dẫn tới.', { passageTitle: 'Reading 1 — Healthy School Lunches', passage: p1 }),
+          createQuestion('S3-R6', 'reading', 'Multiple choice', 'What is the main purpose of the text?', ['A. To explain digital detox and its benefits.', 'B. To review phones.', 'C. To teach gaming.'], 0, 'Bài giải thích khái niệm và lợi ích của digital detox.', { passageTitle: 'Reading 2 — Digital Detox', passage: p2 }),
+          createQuestion('S3-R7', 'reading', 'Multiple choice', 'The word "This" refers to:', ['A. checking messages', 'B. a digital detox', 'C. a smartphone'], 1, '"This" chỉ "a digital detox".', { passageTitle: 'Reading 2 — Digital Detox', passage: p2 }),
+          createQuestion('S3-R8', 'reading', 'Multiple choice', 'How long does a digital detox usually last?', ['A. 2–3 hours', 'B. 24 or 48 hours', 'C. One month'], 1, 'Thường kéo dài 24 hoặc 48 giờ.', { passageTitle: 'Reading 2 — Digital Detox', passage: p2 }),
+          createQuestion('S3-R9', 'reading', 'Multiple choice', 'How do people feel after a few hours?', ['A. Angry', 'B. Calmer and more relaxed', 'C. Sleepy'], 1, 'Cảm thấy bình tĩnh và thư giãn hơn.', { passageTitle: 'Reading 2 — Digital Detox', passage: p2 }),
+          createQuestion('S3-R10', 'reading', 'Multiple choice', 'Which activity is suggested?', ['A. Watching laptop movies', 'B. Board games or riding a bike', 'C. Posting on social media'], 1, 'Chơi board game với gia đình hoặc đạp xe.', { passageTitle: 'Reading 2 — Digital Detox', passage: p2 })
+        ];
+      }
+
+      // =========================================================================
+      // 3. TRẠNG THÁI ỨNG DỤNG & LƯU LỊCH SỬ
+      // =========================================================================
+      function loadHistory() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          return raw ? JSON.parse(raw) : [];
+        } catch (_) {
+          return [];
+        }
+      }
+
+      function saveHistory(entry) {
+        try {
+          const list = [entry, ...state.history].slice(0, 20);
+          state.history = list;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+        } catch (_) {}
+      }
+
+      const state = {
+        view: 'home', // 'home' | 'exam' | 'result'
+        mode: 'exam', // 'exam' | 'practice' | 'game'
+        setId: 'set1',
+        practiceSection: 'all',
+        onlyWrongPractice: false,
+        timerEnabled: true,
+        secondsLeft: 60 * 60,
+        timerId: null,
+        questions: [],
+        pages: [],
+        currentPage: 0,
+        viewMode: 'paged', // 'paged' | 'all'
+        showOMR: true,
+        answers: {},
+        flagged: {},
+        audioPlays: {},
+        transcriptOpen: {},
+        streak: 0,
+        bestStreak: 0,
+        xp: 0,
+        reviewFilter: 'all', // 'all' | 'wrong' | 'right'
+        reviewSection: 'all',
+        lastResult: null,
+        history: loadHistory()
+      };
+
+      // =========================================================================
+      // 4. TIỆN ÍCH AUDIO, THÔNG BÁO & MODAL
+      // =========================================================================
+      function showToast(msg, type = 'info') {
+        const root = document.getElementById('toast-root');
+        const el = document.createElement('div');
+        const color = type === 'error' ? 'bg-rose-600' : type === 'success' ? 'bg-emerald-600' : 'bg-slate-900';
+        el.className = `${color} text-white text-xs sm:text-sm font-semibold px-4 py-3 rounded-xl shadow-lg`;
+        el.textContent = msg;
+        root.appendChild(el);
+        setTimeout(() => el.remove(), 3200);
+      }
+
+      function openConfirm(title, message, onOk) {
+        const root = document.getElementById('modal-root');
+        root.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-6 shadow-2xl space-y-4">
+            <h3 class="text-lg font-extrabold text-slate-900">${title}</h3>
+            <p class="text-sm text-slate-600 leading-relaxed">${message}</p>
+            <div class="flex justify-end gap-2">
+              <button id="modal-cancel" class="px-4 py-2 rounded-xl text-sm font-semibold border border-slate-200 text-slate-700 hover:bg-slate-50">Hủy</button>
+              <button id="modal-ok" class="px-4 py-2 rounded-xl text-sm font-bold bg-indigo-600 text-white hover:bg-indigo-700">Xác nhận</button>
+            </div>
+          </div>
+        `;
+        root.classList.remove('hidden');
+        root.classList.add('flex');
+        const close = () => { root.classList.add('hidden'); root.classList.remove('flex'); root.innerHTML = ''; };
+        root.querySelector('#modal-cancel').addEventListener('click', close);
+        root.querySelector('#modal-ok').addEventListener('click', () => { close(); onOk(); });
+      }
+
+      function speakText(qId, text) {
+        state.audioPlays[qId] = (state.audioPlays[qId] || 0) + 1;
+        if ('speechSynthesis' in window) {
+          try {
+            window.speechSynthesis.cancel();
+            const utter = new SpeechSynthesisUtterance(text);
+            utter.lang = 'en-GB';
+            utter.rate = 0.94;
+            window.speechSynthesis.speak(utter);
+            render();
+            return;
+          } catch (_) {}
+        }
+        state.transcriptOpen[qId] = true;
+        showToast('Trình duyệt không hỗ trợ đọc tự động, đã mở transcript.', 'info');
+        render();
+      }
+
+      function stopTimer() {
+        if (state.timerId) {
+          clearInterval(state.timerId);
+          state.timerId = null;
+        }
+      }
+
+      function startTimer() {
+        stopTimer();
+        state.timerId = setInterval(() => {
+          if (state.secondsLeft > 0) {
+            state.secondsLeft -= 1;
+            const el = document.getElementById('hud-timer');
+            if (el) el.textContent = formatTime(state.secondsLeft);
+          } else {
+            stopTimer();
+            submitExam(true);
+          }
+        }, 1000);
+      }
+
+      function formatTime(sec) {
+        const m = Math.floor(sec / 60);
+        const s = sec % 60;
+        return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      }
+
+      // =========================================================================
+      // 5. XÂY DỰNG ĐỀ & PHÂN TRANG GIẤY A4
+      // =========================================================================
+      function buildQuestionList() {
+        const base = EXAM_SETS[state.setId]?.questions || EXAM_SETS.set1.questions;
+        if (state.mode === 'practice' && state.practiceSection !== 'all') {
+          let list = base.filter((q) => q.section === state.practiceSection);
+          if (state.onlyWrongPractice && state.lastResult) {
+            const wrongSet = new Set(state.lastResult.wrongIds);
+            const filtered = list.filter((q) => wrongSet.has(q.id));
+            if (filtered.length) list = filtered;
+          }
+          return list;
+        }
+        return base.slice();
+      }
+
+      function buildPages(questions) {
+        const specs = [
+          { label: 'PART I–II: PRONUNCIATION & VOCABULARY', match: (q) => q.section === 'pronunciation' || q.section === 'vocabulary' },
+          { label: 'PART III: GRAMMAR', match: (q) => q.section === 'grammar' },
+          { label: 'PART IV: LISTENING (KET PART 1 & PART 3)', match: (q) => q.section === 'listening' },
+          { label: 'PART V.1: READING — CLOZE TEST', match: (q) => q.section === 'reading' && q.subType.includes('Cloze') },
+          { label: 'PART V.2: READING — MULTIPLE CHOICE', match: (q) => q.section === 'reading' && !q.subType.includes('Cloze') },
+          { label: 'PART VI–VII: WRITING & COMMUNICATION', match: (q) => q.section === 'writing' || q.section === 'communication' }
+        ];
+        const used = new Set();
+        const pages = [];
+        for (const sp of specs) {
+          const items = questions.map((q, idx) => ({ q, idx })).filter(({ q }) => !used.has(q.id) && sp.match(q));
+          if (items.length) {
+            items.forEach(({ q }) => used.add(q.id));
+            pages.push({ label: sp.label, items });
+          }
+        }
+        const rest = questions.map((q, idx) => ({ q, idx })).filter(({ q }) => !used.has(q.id));
+        if (rest.length) pages.push({ label: 'PRACTICE SHEET', items: rest });
+        return pages;
+      }
+
+      function startSession(mode, opts = {}) {
+        stopTimer();
+        state.mode = mode;
+        state.setId = opts.setId || state.setId || 'set1';
+        state.practiceSection = opts.sectionId || 'all';
+        state.onlyWrongPractice = Boolean(opts.onlyWrong);
+        state.questions = buildQuestionList();
+        state.pages = buildPages(state.questions);
+        state.currentPage = 0;
+        state.viewMode = 'paged';
+        state.answers = {};
+        state.flagged = {};
+        state.audioPlays = {};
+        state.transcriptOpen = {};
+        state.streak = 0;
+        state.bestStreak = 0;
+        state.xp = 0;
+        state.secondsLeft = 60 * 60;
+        state.timerEnabled = mode === 'exam' ? (opts.timerEnabled ?? true) : false;
+        state.view = 'exam';
+        if (state.timerEnabled) startTimer();
+        render();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      // =========================================================================
+      // 6. CHẤM ĐIỂM THEO TỶ TRỌNG TỪNG PHẦN
+      // =========================================================================
+      function submitExam(auto = false) {
+        stopTimer();
+        if ('speechSynthesis' in window) {
+          try { window.speechSynthesis.cancel(); } catch (_) {}
+        }
+
+        const sectionStats = {};
+        SECTIONS.forEach((s) => {
+          sectionStats[s.id] = { ...s, total: 0, correct: 0, score: 0 };
+        });
+
+        let totalCorrect = 0;
+        const wrongIds = [];
+        const details = state.questions.map((q, idx) => {
+          const userAns = state.answers[q.id];
+          const isCorrect = userAns === q.answer;
+          if (isCorrect) totalCorrect += 1;
+          else wrongIds.push(q.id);
+          if (sectionStats[q.section]) sectionStats[q.section].total += 1;
+          if (isCorrect && sectionStats[q.section]) sectionStats[q.section].correct += 1;
+          return { idx, q, userAns, isCorrect };
+        });
+
+        let totalScore = 0;
+        Object.values(sectionStats).forEach((st) => {
+          st.score = st.total > 0 ? Number(((st.correct / st.total) * st.maxScore).toFixed(2)) : 0;
+          totalScore += st.score;
+        });
+        totalScore = Number(totalScore.toFixed(2));
+
+        const percent = state.questions.length ? Math.round((totalCorrect / state.questions.length) * 100) : 0;
+        const rank = percent >= 90 ? 'Xuất sắc (A+)' : percent >= 80 ? 'Giỏi (A)' : percent >= 65 ? 'Khá (B)' : percent >= 50 ? 'Đạt (C)' : 'Cần ôn thêm';
+
+        const result = {
+          date: new Date().toLocaleString('vi-VN'),
+          setId: state.setId,
+          setName: EXAM_SETS[state.setId]?.name || 'Đề thi',
+          mode: state.mode,
+          totalQuestions: state.questions.length,
+          totalCorrect,
+          wrongIds,
+          totalScore,
+          percent,
+          rank,
+          xp: state.xp,
+          bestStreak: state.bestStreak,
+          sectionStats,
+          details
+        };
+
+        state.lastResult = result;
+        state.reviewFilter = 'all';
+        state.reviewSection = 'all';
+        state.view = 'result';
+        saveHistory({
+          date: result.date,
+          setName: result.setName,
+          mode: result.mode,
+          score: result.totalScore,
+          correct: result.totalCorrect,
+          total: result.totalQuestions
+        });
+        render();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        showToast(auto ? 'Hết giờ! Hệ thống đã tự động nộp bài.' : `Đã nộp bài: ${totalScore}/10 điểm.`, 'success');
+      }
+
+      // =========================================================================
+      // 7. GIAO DIỆN (HOME / EXAM PAPER / RESULT & REVIEW)
+      // =========================================================================
+      function renderHeader() {
+        const inExam = state.view === 'exam';
+        return `
+          <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 no-print">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+              <button id="nav-home" class="flex items-center gap-2.5 text-left">
+                <div class="w-9 h-9 rounded-xl bg-indigo-950 text-white font-extrabold flex items-center justify-center text-sm">E1</div>
+                <div>
+                  <div class="text-sm font-extrabold text-slate-900 leading-tight">ENG0001 Paper Studio</div>
+                  <div class="text-[11px] text-slate-500">Thi giấy A4 · Chấm điểm từng phần</div>
+                </div>
+              </button>
+
+              ${inExam ? `
+                <div class="flex items-center gap-2 sm:gap-3 text-xs sm:text-sm font-bold">
+                  <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800">
+                    ${Object.keys(state.answers).length}/${state.questions.length} câu
+                  </span>
+                  <span class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900">
+                    🔥 ${state.streak} · ${state.xp} XP
+                  </span>
+                  ${state.timerEnabled ? `
+                    <span id="hud-timer" class="px-2.5 py-1 rounded-lg bg-indigo-950 text-white tabular-nums">
+                      ${formatTime(state.secondsLeft)}
+                    </span>
+                  ` : ''}
+                  <button id="hud-submit" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white transition">
+                    Nộp bài
+                  </button>
+                </div>
+              ` : `
+                <div class="flex items-center gap-2">
+                  ${state.lastResult ? `
+                    <button id="nav-result" class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition">
+                      Kết quả gần nhất
+                    </button>
+                  ` : ''}
+                  <button id="nav-start-exam" class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 text-white hover:bg-indigo-700 transition">
+                    Vào thi ngay
+                  </button>
+                </div>
+              `}
+            </div>
+          </header>
+        `;
+      }
+
+      function renderHome() {
+        return `
+          <div class="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-8">
+            <section class="paper-sheet rounded-3xl p-6 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+              <div class="lg:col-span-7 space-y-4">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-50 text-indigo-800 text-xs font-bold border border-indigo-200">
+                  Cấu trúc CĐR ENG0001 · 50 câu · 60 phút · Không lộ IPA trước khi nộp
+                </div>
+                <h1 class="text-2xl sm:text-4xl font-black text-slate-900 tracking-tight">
+                  Thi & Ôn Tập Tiếng Anh 1 <span class="text-indigo-600">Dạng Tờ Đề A4</span>
+                </h1>
+                <p class="text-sm sm:text-base text-slate-600 leading-relaxed">
+                  Trải nghiệm làm bài theo từng trang đề in (Pronunciation, Vocabulary, Grammar, Listening KET, Reading, Writing, Communication) có phiếu OMR, giải thích tiếng Việt sau khi nộp, chấm điểm từng phần và ôn lại phần yếu.
+                </p>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+                  ${Object.values(EXAM_SETS).map((set) => {
+                    const active = state.setId === set.id;
+                    return `
+                      <button data-set-id="${set.id}" class="select-set-btn text-left p-3.5 rounded-2xl border transition ${
+                        active ? 'border-indigo-600 bg-indigo-50/70 ring-1 ring-indigo-600' : 'border-slate-200 bg-white hover:border-slate-300'
+                      }">
+                        <div class="text-xs font-extrabold text-slate-900">${set.name}</div>
+                        <div class="text-[11px] text-slate-500 mt-1">${set.desc}</div>
+                      </button>
+                    `;
+                  }).join('')}
+                </div>
+
+                <div class="flex flex-wrap gap-3 pt-2">
+                  <button id="start-exam-btn" class="px-5 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-extrabold shadow-sm transition">
+                    Thi thử chuẩn (50 câu · 60 phút)
+                  </button>
+                  <button id="start-game-btn" class="px-5 py-3 rounded-2xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-sm font-extrabold transition">
+                    Game Combo & XP
+                  </button>
+                  <button id="start-practice-all-btn" class="px-5 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-extrabold transition">
+                    Ôn tập cả đề (hiện giải thích ngay)
+                  </button>
+                </div>
+              </div>
+
+              <div class="lg:col-span-5 bg-slate-50 rounded-2xl border border-slate-200 p-5 space-y-3">
+                <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Tỷ trọng điểm từng phần (100%)</div>
+                ${SECTIONS.map((s) => `
+                  <div class="flex items-center justify-between text-sm py-1.5 border-b border-slate-200/70 last:border-b-0">
+                    <div>
+                      <span class="font-bold text-slate-900">${s.name}</span>
+                      <span class="text-xs text-slate-500 ml-1.5">(${s.count} câu)</span>
+                    </div>
+                    <span class="font-extrabold text-indigo-700">${s.weight}% · ${s.maxScore.toFixed(1)}đ</span>
+                  </div>
+                `).join('')}
+              </div>
+            </section>
+
+            <section class="space-y-3">
+              <h2 class="text-lg font-extrabold text-slate-900">Ôn lại từng phần riêng biệt</h2>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                ${SECTIONS.map((s) => `
+                  <button data-practice-sec="${s.id}" class="practice-sec-btn paper-sheet rounded-2xl p-4 text-left hover:border-indigo-500 transition">
+                    <div class="flex items-center justify-between">
+                      <span class="text-sm font-extrabold text-slate-900">${s.name}</span>
+                      <span class="text-xs font-bold text-indigo-600">${s.weight}%</span>
+                    </div>
+                    <div class="text-xs text-slate-500 mt-1">${s.label} · ${s.count} câu</div>
+                  </button>
+                `).join('')}
+              </div>
+            </section>
+
+            ${state.history.length ? `
+              <section class="paper-sheet rounded-2xl p-5 space-y-3">
+                <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-700">Lịch sử làm bài gần đây</h2>
+                <div class="divide-y divide-slate-100">
+                  ${state.history.slice(0, 6).map((h) => `
+                    <div class="py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+                      <div>
+                        <span class="font-bold text-slate-900">${h.setName}</span>
+                        <span class="text-slate-500 ml-2">(${h.mode === 'exam' ? 'Thi thử' : h.mode === 'game' ? 'Game' : 'Ôn tập'})</span>
+                      </div>
+                      <div class="flex items-center gap-3">
+                        <span class="font-semibold text-slate-600">${h.correct}/${h.total} câu</span>
+                        <span class="font-extrabold text-indigo-700">${Number(h.score).toFixed(2)}/10</span>
+                        <span class="text-slate-400 text-xs">${h.date}</span>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              </section>
+            ` : ''}
+          </div>
+        `;
+      }
+
+      function renderQuestionItem(q, idx) {
+        const userAns = state.answers[q.id];
+        const flagged = Boolean(state.flagged[q.id]);
+        const instant = (state.mode === 'practice' || state.mode === 'game') && userAns !== undefined;
+        const correctNow = userAns === q.answer;
+        const plays = state.audioPlays[q.id] || 0;
+        const showTranscript = Boolean(state.transcriptOpen[q.id]);
+
+        return `
+          <div id="q-item-${idx}" class="py-4 border-b border-slate-200 last:border-b-0 space-y-2.5 scroll-mt-28">
+            <div class="flex items-start justify-between gap-3">
+              <div class="text-sm sm:text-[15px] font-semibold text-slate-900 leading-snug">
+                <span class="inline-flex items-center justify-center min-w-7 h-6 px-1.5 rounded bg-slate-900 text-white text-xs font-bold mr-2">${idx + 1}</span>
+                <span class="text-[11px] font-bold uppercase tracking-wide text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded mr-1.5">${q.subType}</span>
+                ${q.prompt}
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0 no-print">
+                ${q.audioText ? `
+                  <button data-audio-q="${q.id}" class="play-audio-btn px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs font-bold transition">
+                    ▶ Nghe${plays ? ` (${plays})` : ''}
+                  </button>
+                ` : ''}
+                <button data-flag-q="${q.id}" class="flag-btn px-2 py-1 rounded-lg text-xs font-bold border transition ${
+                  flagged ? 'bg-amber-50 border-amber-400 text-amber-900' : 'bg-white border-slate-200 text-slate-500 hover:bg-slate-50'
+                }" title="Đánh dấu xem lại">
+                  ${flagged ? '★' : '☆'}
+                </button>
+              </div>
+            </div>
+
+            ${q.audioText ? `
+              <div class="pl-0 sm:pl-9 no-print">
+                <button data-trans-q="${q.id}" class="toggle-trans-btn text-xs font-semibold text-slate-500 hover:text-indigo-700 underline">
+                  ${showTranscript ? 'Ẩn transcript' : 'Hiện transcript (nếu cần)'}
+                </button>
+                ${showTranscript ? `
+                  <div class="mt-1.5 p-2.5 rounded-xl bg-amber-50/80 border border-amber-200 text-xs text-amber-950">
+                    <b>Transcript:</b> ${q.audioText}
+                  </div>
+                ` : ''}
+              </div>
+            ` : ''}
+
+            ${q.visuals ? `
+              <div class="grid grid-cols-3 gap-2.5 pl-0 sm:pl-9">
+                ${q.visuals.map((svg, vIdx) => {
+                  const picked = userAns === vIdx;
+                  const label = ['A', 'B', 'C'][vIdx];
+                  let cls = 'border-slate-200 bg-slate-50 hover:border-indigo-400';
+                  if (instant) {
+                    if (vIdx === q.answer) cls = 'border-emerald-500 bg-emerald-50 ring-1 ring-emerald-500';
+                    else if (picked) cls = 'border-rose-500 bg-rose-50';
+                  } else if (picked) {
+                    cls = 'border-indigo-600 bg-indigo-50 ring-1 ring-indigo-600';
+                  }
+                  return `
+                    <button data-q-id="${q.id}" data-opt-idx="${vIdx}" class="option-btn p-2.5 rounded-xl border ${cls} flex flex-col items-center gap-1 transition">
+                      ${svg}
+                      <span class="text-xs font-extrabold text-slate-800">${label}</span>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            ` : `
+              <div class="grid grid-cols-1 ${q.section === 'writing' ? 'grid-cols-1' : 'sm:grid-cols-2'} gap-2 pl-0 sm:pl-9">
+                ${q.options.map((opt, optIdx) => {
+                  const picked = userAns === optIdx;
+                  let cls = 'border-slate-200 bg-white hover:border-indigo-400 hover:bg-indigo-50/40 text-slate-800';
+                  if (instant) {
+                    if (optIdx === q.answer) cls = 'border-emerald-500 bg-emerald-50 text-emerald-950 font-semibold';
+                    else if (picked) cls = 'border-rose-500 bg-rose-50 text-rose-950';
+                  } else if (picked) {
+                    cls = 'border-indigo-600 bg-indigo-50 text-indigo-950 font-semibold ring-1 ring-indigo-600';
+                  }
+                  return `
+                    <button data-q-id="${q.id}" data-opt-idx="${optIdx}" class="option-btn text-left px-3.5 py-2.5 rounded-xl border ${cls} text-xs sm:text-sm flex items-center justify-between gap-2 transition">
+                      <span>${opt}</span>
+                      ${instant && optIdx === q.answer ? '<span class="text-emerald-700 font-bold">✓</span>' : ''}
+                      ${instant && picked && optIdx !== q.answer ? '<span class="text-rose-700 font-bold">✕</span>' : ''}
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            `}
+
+            ${instant ? `
+              <div class="ml-0 sm:ml-9 rounded-xl p-3 border text-xs sm:text-sm ${correctNow ? 'bg-emerald-50 border-emerald-200 text-emerald-950' : 'bg-rose-50 border-rose-200 text-rose-950'}">
+                <b>${correctNow ? 'Chính xác!' : 'Chưa đúng:'}</b> ${q.explanation}
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }
+
+      function renderPaper(page, pageIndex) {
+        const pageNum = state.viewMode === 'all' ? pageIndex + 1 : state.currentPage + 1;
+        const blocks = [];
+        let lastPassage = '';
+        for (const entry of page.items) {
+          if (entry.q.passage && entry.q.passage !== lastPassage) {
+            lastPassage = entry.q.passage;
+            blocks.push({ type: 'passage', title: entry.q.passageTitle, text: entry.q.passage });
+          }
+          blocks.push({ type: 'question', entry });
+        }
+
+        return `
+          <article class="paper-sheet rounded-2xl sm:rounded-3xl p-6 sm:p-10 space-y-4">
+            <div class="border-b-2 border-slate-900 pb-3.5 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <div class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-700">
+                  Tay Bac University · End Course Examination
+                </div>
+                <h2 class="text-lg sm:text-xl font-black text-slate-900">
+                  ENGLISH 1 (ENG0001) — ${page.label}
+                </h2>
+              </div>
+              <div class="text-xs font-bold text-slate-600 bg-slate-100 px-3 py-1.5 rounded-lg border border-slate-200">
+                Trang ${pageNum} / ${state.pages.length}
+              </div>
+            </div>
+
+            <div>
+              ${blocks.map((b) => {
+                if (b.type === 'passage') {
+                  return `
+                    <div class="my-4 rounded-2xl bg-slate-50 border-l-4 border-indigo-600 p-4 sm:p-5 space-y-1.5">
+                      <div class="text-xs font-extrabold uppercase tracking-wide text-indigo-800">${b.title}</div>
+                      <p class="text-sm text-slate-800 leading-relaxed">${b.text}</p>
+                    </div>
+                  `;
+                }
+                return renderQuestionItem(b.entry.q, b.entry.idx);
+              }).join('')}
+            </div>
+
+            <div class="pt-3 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
+              <span>${EXAM_SETS[state.setId]?.name || 'ENG0001'}</span>
+              <span class="font-semibold text-slate-700">— Hết trang ${pageNum} —</span>
+            </div>
+          </article>
+        `;
+      }
+
+      function renderExam() {
+        const sheets = state.viewMode === 'all' ? state.pages : [state.pages[state.currentPage] || state.pages[0]];
+        return `
+          <div class="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-5">
+            <div class="sticky top-16 z-20 bg-white/95 backdrop-blur border border-slate-200 rounded-2xl px-4 py-2.5 shadow-sm flex flex-wrap items-center justify-between gap-2 no-print">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button id="prev-page" ${state.viewMode === 'all' || state.currentPage === 0 ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 hover:bg-slate-50 disabled:opacity-40">
+                  ← Trang trước
+                </button>
+                ${state.pages.map((p, i) => `
+                  <button data-page="${i}" class="page-tab px-2.5 py-1.5 rounded-xl text-xs font-bold border transition ${
+                    state.viewMode === 'paged' && state.currentPage === i ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                  }">
+                    Trang ${i + 1}
+                  </button>
+                `).join('')}
+                <button id="next-page" ${state.viewMode === 'all' || state.currentPage >= state.pages.length - 1 ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 hover:bg-slate-50 disabled:opacity-40">
+                  Trang sau →
+                </button>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <button id="toggle-view-mode" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900 text-white hover:bg-indigo-600 transition">
+                  ${state.viewMode === 'paged' ? 'Xem tất cả trang' : 'Xem từng trang'}
+                </button>
+                <button id="toggle-omr" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100">
+                  ${state.showOMR ? 'Ẩn phiếu OMR' : 'Hiện phiếu OMR'}
+                </button>
+                <button id="print-btn" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50">
+                  🖨 In / PDF
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 ${state.showOMR ? 'xl:grid-cols-12' : 'grid-cols-1'} gap-6 items-start">
+              <div class="${state.showOMR ? 'xl:col-span-9' : 'col-span-1'} space-y-6">
+                ${sheets.map((p, i) => renderPaper(p, i)).join('')}
+              </div>
+
+              ${state.showOMR ? `
+                <aside class="xl:col-span-3 xl:sticky xl:top-32 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3 no-print">
+                  <div class="flex items-center justify-between">
+                    <h3 class="text-sm font-extrabold text-slate-900">Phiếu trả lời (OMR)</h3>
+                    <span class="text-xs font-bold text-indigo-600">${Object.keys(state.answers).length}/${state.questions.length}</span>
+                  </div>
+                  <div class="grid grid-cols-10 xl:grid-cols-5 gap-1.5 max-h-80 overflow-y-auto custom-scrollbar pr-1">
+                    ${state.questions.map((q, idx) => {
+                      const done = state.answers[q.id] !== undefined;
+                      const fl = Boolean(state.flagged[q.id]);
+                      let cls = 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200';
+                      if (fl) cls = 'bg-amber-100 text-amber-950 border-amber-400 font-bold';
+                      else if (done) cls = 'bg-emerald-100 text-emerald-950 border-emerald-400 font-bold';
+                      return `<button data-jump="${idx}" class="omr-btn h-8 rounded-lg border text-xs transition ${cls}">${idx + 1}</button>`;
+                    }).join('')}
+                  </div>
+                  <button id="submit-omr" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-extrabold transition">
+                    Nộp bài & Chấm điểm
+                  </button>
+                </aside>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      }
+
+      function renderResult() {
+        const res = state.lastResult;
+        if (!res) return renderHome();
+
+        const filteredDetails = res.details.filter((d) => {
+          if (state.reviewFilter === 'wrong' && d.isCorrect) return false;
+          if (state.reviewFilter === 'right' && !d.isCorrect) return false;
+          if (state.reviewSection !== 'all' && d.q.section !== state.reviewSection) return false;
+          return true;
+        });
+
+        return `
+          <div class="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+            <section class="paper-sheet rounded-3xl p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
+              <div class="space-y-2">
+                <div class="text-xs font-extrabold uppercase tracking-wider text-indigo-700">${res.setName}</div>
+                <h1 class="text-2xl sm:text-3xl font-black text-slate-900">
+                  Kết quả: ${res.totalScore.toFixed(2)} / 10 điểm <span class="text-base font-bold text-slate-500">(${res.percent}%)</span>
+                </h1>
+                <p class="text-sm text-slate-600">
+                  Đúng <b>${res.totalCorrect}/${res.totalQuestions}</b> câu · Xếp loại: <b>${res.rank}</b> · Combo cao nhất: <b>${res.bestStreak}</b> · <b>${res.xp} XP</b>
+                </p>
+              </div>
+              <div class="flex flex-wrap gap-2.5 no-print">
+                ${res.wrongIds.length ? `
+                  <button id="retry-wrong-btn" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-extrabold">
+                    Ôn lại ${res.wrongIds.length} câu sai
+                  </button>
+                ` : ''}
+                <button id="retry-exam-btn" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-extrabold">
+                  Làm lại đề này
+                </button>
+                <button id="back-home-btn" class="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-sm font-bold">
+                  Chọn đề / phần khác
+                </button>
+              </div>
+            </section>
+
+            <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              ${SECTIONS.map((s) => {
+                const st = res.sectionStats[s.id];
+                const ratio = st.total ? Math.round((st.correct / st.total) * 100) : 0;
+                return `
+                  <div class="paper-sheet rounded-2xl p-4 space-y-2">
+                    <div class="flex items-center justify-between">
+                      <span class="text-sm font-extrabold text-slate-900">${s.name}</span>
+                      <span class="text-xs font-bold text-indigo-700">${st.score.toFixed(2)}/${s.maxScore.toFixed(1)}đ</span>
+                    </div>
+                    <div class="text-xs text-slate-500">Đúng ${st.correct}/${st.total} câu (${ratio}%) · Tỷ trọng ${s.weight}%</div>
+                    <div class="h-2 rounded-full bg-slate-100 overflow-hidden">
+                      <div class="h-full bg-indigo-600 rounded-full" style="width:${ratio}%"></div>
+                    </div>
+                    <button data-repractice="${s.id}" class="repractice-btn text-xs font-bold text-indigo-700 hover:underline pt-1 no-print">
+                      Ôn lại phần này →
+                    </button>
+                  </div>
+                `;
+              }).join('')}
+            </section>
+
+            <section class="paper-sheet rounded-3xl p-6 sm:p-8 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4 no-print">
+                <h2 class="text-lg font-black text-slate-900">Xem lại chi tiết & Giải thích (${filteredDetails.length} câu)</h2>
+                <div class="flex flex-wrap gap-2">
+                  ${[
+                    ['all', 'Tất cả'],
+                    ['wrong', `Chỉ câu sai (${res.wrongIds.length})`],
+                    ['right', `Chỉ câu đúng (${res.totalCorrect})`]
+                  ].map(([val, label]) => `
+                    <button data-rev-filter="${val}" class="rev-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold border ${
+                      state.reviewFilter === val ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'
+                    }">${label}</button>
+                  `).join('')}
+                  <select id="rev-section-select" class="px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 bg-white text-slate-800">
+                    <option value="all">Tất cả kỹ năng</option>
+                    ${SECTIONS.map((s) => `<option value="${s.id}" ${state.reviewSection === s.id ? 'selected' : ''}>${s.name}</option>`).join('')}
+                  </select>
+                </div>
+              </div>
+
+              <div class="divide-y divide-slate-200">
+                ${filteredDetails.length ? filteredDetails.map((d) => {
+                  const userText = d.userAns !== undefined ? d.q.options[d.userAns] : 'Chưa chọn';
+                  const rightText = d.q.options[d.q.answer];
+                  return `
+                    <div class="py-4 space-y-2">
+                      <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="text-sm font-bold text-slate-900">
+                          <span class="mr-2 px-2 py-0.5 rounded text-xs ${d.isCorrect ? 'bg-emerald-100 text-emerald-900' : 'bg-rose-100 text-rose-900'}">
+                            Câu ${d.idx + 1} · ${d.isCorrect ? 'Đúng' : 'Sai'}
+                          </span>
+                          ${d.q.prompt}
+                        </div>
+                        <span class="text-xs font-semibold text-slate-500 uppercase">${d.q.section}</span>
+                      </div>
+                      <div class="text-xs sm:text-sm text-slate-700 space-y-1 pl-1">
+                        <div>Bạn chọn: <b class="${d.isCorrect ? 'text-emerald-700' : 'text-rose-700'}">${userText}</b></div>
+                        <div>Đáp án đúng: <b class="text-emerald-700">${rightText}</b></div>
+                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-800">
+                          <b>Giải thích:</b> ${d.q.explanation}
+                        </div>
+                      </div>
+                    </div>
+                  `;
+                }).join('') : `
+                  <div class="py-8 text-center text-sm text-slate-500">Không có câu hỏi nào khớp bộ lọc hiện tại.</div>
+                `}
+              </div>
+            </section>
+          </div>
+        `;
+      }
+
+      function render() {
+        const app = document.getElementById('app');
+        const body = state.view === 'exam' ? renderExam() : state.view === 'result' ? renderResult() : renderHome();
+        app.innerHTML = `${renderHeader()}<main class="flex-1">${body}</main>`;
+        bindEvents();
+      }
+
+      function bindEvents() {
+        document.getElementById('nav-home')?.addEventListener('click', () => {
+          if (state.view === 'exam') {
+            openConfirm('Rời khỏi bài thi?', 'Tiến độ hiện tại chưa được nộp sẽ không lưu vào lịch sử.', () => {
+              stopTimer();
+              state.view = 'home';
+              render();
+            });
+          } else {
+            state.view = 'home';
+            render();
+          }
+        });
+        document.getElementById('nav-result')?.addEventListener('click', () => { state.view = 'result'; render(); });
+        document.getElementById('nav-start-exam')?.addEventListener('click', () => startSession('exam', { setId: state.setId }));
+
+        document.querySelectorAll('.select-set-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.setId = btn.getAttribute('data-set-id');
+            render();
+          });
+        });
+
+        document.getElementById('start-exam-btn')?.addEventListener('click', () => startSession('exam', { setId: state.setId, timerEnabled: true }));
+        document.getElementById('start-game-btn')?.addEventListener('click', () => startSession('game', { setId: state.setId, timerEnabled: false }));
+        document.getElementById('start-practice-all-btn')?.addEventListener('click', () => startSession('practice', { setId: state.setId, sectionId: 'all' }));
+
+        document.querySelectorAll('.practice-sec-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            startSession('practice', { setId: state.setId, sectionId: btn.getAttribute('data-practice-sec') });
+          });
+        });
+
+        // Exam controls
+        document.getElementById('prev-page')?.addEventListener('click', () => {
+          if (state.currentPage > 0) { state.currentPage -= 1; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+        });
+        document.getElementById('next-page')?.addEventListener('click', () => {
+          if (state.currentPage < state.pages.length - 1) { state.currentPage += 1; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+        });
+        document.querySelectorAll('.page-tab').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.viewMode = 'paged';
+            state.currentPage = Number(btn.getAttribute('data-page'));
+            render();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          });
+        });
+        document.getElementById('toggle-view-mode')?.addEventListener('click', () => {
+          state.viewMode = state.viewMode === 'paged' ? 'all' : 'paged';
+          render();
+        });
+        document.getElementById('toggle-omr')?.addEventListener('click', () => {
+          state.showOMR = !state.showOMR;
+          render();
+        });
+        document.getElementById('print-btn')?.addEventListener('click', () => window.print());
+
+        document.querySelectorAll('.omr-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.getAttribute('data-jump'));
+            if (state.viewMode === 'paged') {
+              const pIdx = state.pages.findIndex((p) => p.items.some((it) => it.idx === idx));
+              if (pIdx !== -1 && pIdx !== state.currentPage) {
+                state.currentPage = pIdx;
+                render();
+              }
+            }
+            setTimeout(() => document.getElementById(`q-item-${idx}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 30);
+          });
+        });
+
+        document.querySelectorAll('.option-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const qId = btn.getAttribute('data-q-id');
+            const optIdx = Number(btn.getAttribute('data-opt-idx'));
+            const q = state.questions.find((item) => item.id === qId);
+            if (!q) return;
+            const firstTime = state.answers[q.id] === undefined;
+            state.answers[q.id] = optIdx;
+            if (state.mode === 'game' && firstTime) {
+              if (optIdx === q.answer) {
+                state.streak += 1;
+                state.bestStreak = Math.max(state.bestStreak, state.streak);
+                state.xp += 20 + state.streak * 5;
+              } else {
+                state.streak = 0;
+              }
+            }
+            render();
+          });
+        });
+
+        document.querySelectorAll('.flag-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const qId = btn.getAttribute('data-flag-q');
+            state.flagged[qId] = !state.flagged[qId];
+            render();
+          });
+        });
+
+        document.querySelectorAll('.play-audio-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const qId = btn.getAttribute('data-audio-q');
+            const q = state.questions.find((item) => item.id === qId);
+            if (q?.audioText) speakText(qId, q.audioText);
+          });
+        });
+
+        document.querySelectorAll('.toggle-trans-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const qId = btn.getAttribute('data-trans-q');
+            state.transcriptOpen[qId] = !state.transcriptOpen[qId];
+            render();
+          });
+        });
+
+        const confirmSubmit = () => {
+          const answered = Object.keys(state.answers).length;
+          const total = state.questions.length;
+          if (answered < total) {
+            openConfirm('Nộp bài sớm?', `Bạn mới làm ${answered}/${total} câu. Bạn có chắc muốn nộp bài không?`, () => submitExam(false));
+          } else {
+            submitExam(false);
+          }
+        };
+        document.getElementById('hud-submit')?.addEventListener('click', confirmSubmit);
+        document.getElementById('submit-omr')?.addEventListener('click', confirmSubmit);
+
+        // Result controls
+        document.getElementById('retry-wrong-btn')?.addEventListener('click', () => startSession('practice', { setId: state.setId, sectionId: 'all', onlyWrong: true }));
+        document.getElementById('retry-exam-btn')?.addEventListener('click', () => startSession(state.mode, { setId: state.setId }));
+        document.getElementById('back-home-btn')?.addEventListener('click', () => { state.view = 'home'; render(); });
+        document.querySelectorAll('.repractice-btn').forEach((btn) => {
+          btn.addEventListener('click', () => startSession('practice', { setId: state.setId, sectionId: btn.getAttribute('data-repractice') }));
+        });
+        document.querySelectorAll('.rev-filter-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.reviewFilter = btn.getAttribute('data-rev-filter');
+            render();
+          });
+        });
+        document.getElementById('rev-section-select')?.addEventListener('change', (e) => {
+          state.reviewSection = e.target.value;
+          render();
+        });
+      }
+
+      render();
+    })();
+  </script>
+</body>
+</html>
